@@ -1,0 +1,901 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Digitraffic Live",
+        "description": "Live ships, trains and road traffic data from Fintraffic's Digitraffic, as map feeds. Once this is set up, add feeds from the integration page.",
+        "data": {
+          "language": "Language"
+        },
+        "data_description": {
+          "language": "Language of the texts written into feeds, such as ship types and popup rows."
+        }
+      },
+      "reconfigure": {
+        "title": "Digitraffic Live",
+        "data": {
+          "language": "Language"
+        },
+        "data_description": {
+          "language": "Language of the texts written into feeds, such as ship types and popup rows."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Digitraffic Live is already set up. Add more feeds from the integration page.",
+      "reconfigure_successful": "Settings saved."
+    }
+  },
+  "config_subentries": {
+    "ships": {
+      "entry_type": "Ship feed",
+      "initiate_flow": {
+        "user": "Add ship feed",
+        "reconfigure": "Change ship feed"
+      },
+      "step": {
+        "user": {
+          "title": "Ship feed",
+          "description": "Ships whose AIS position is inside the area. Most small leisure boats don't send AIS.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "ship_types": "Ship types",
+            "include_moored": "Include moored and anchored ships",
+            "icebreakers": "Highlight icebreakers",
+            "max_age_minutes": "Maximum position age",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "ship_types": "Leave empty for all types.",
+            "icebreakers": "Uses winter navigation data. Icebreakers are shown whatever the other filters say.",
+            "max_age_minutes": "Ships whose latest position is older than this are left out."
+          }
+        },
+        "reconfigure": {
+          "title": "Ship feed",
+          "description": "Ships whose AIS position is inside the area. Most small leisure boats don't send AIS.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "ship_types": "Ship types",
+            "include_moored": "Include moored and anchored ships",
+            "icebreakers": "Highlight icebreakers",
+            "max_age_minutes": "Maximum position age",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "ship_types": "Leave empty for all types.",
+            "icebreakers": "Uses winter navigation data. Icebreakers are shown whatever the other filters say.",
+            "max_age_minutes": "Ships whose latest position is older than this are left out."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "trains": {
+      "entry_type": "Train feed",
+      "initiate_flow": {
+        "user": "Add train feed",
+        "reconfigure": "Change train feed"
+      },
+      "step": {
+        "user": {
+          "title": "Train feed",
+          "description": "Running trains with a GPS position. Limit the feed with route stations, an area, or both.",
+          "data": {
+            "name": "Name",
+            "route": "Route stations",
+            "categories": "Train categories",
+            "use_area": "Limit to an area",
+            "area": "Area",
+            "max_age_minutes": "Maximum position age",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "route": "Only trains that stop at every chosen station, e.g. Lappeenranta, or Helsinki and Lappeenranta.",
+            "categories": "Leave empty for all categories.",
+            "area": "Used only when \"Limit to an area\" is on.",
+            "max_age_minutes": "Trains whose latest position is older than this are left out."
+          }
+        },
+        "reconfigure": {
+          "title": "Train feed",
+          "description": "Running trains with a GPS position. Limit the feed with route stations, an area, or both.",
+          "data": {
+            "name": "Name",
+            "route": "Route stations",
+            "categories": "Train categories",
+            "use_area": "Limit to an area",
+            "area": "Area",
+            "max_age_minutes": "Maximum position age",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "route": "Only trains that stop at every chosen station, e.g. Lappeenranta, or Helsinki and Lappeenranta.",
+            "categories": "Leave empty for all categories.",
+            "area": "Used only when \"Limit to an area\" is on.",
+            "max_age_minutes": "Trains whose latest position is older than this are left out."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "route_or_area": "Choose route stations, turn on \"Limit to an area\", or both.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "cannot_connect": "The station list couldn't be loaded from Digitraffic. Try again in a moment.",
+        "entry_not_loaded": "Digitraffic Live isn't running. Enable it, then add the feed.",
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "traffic_messages": {
+      "entry_type": "Traffic message feed",
+      "initiate_flow": {
+        "user": "Add traffic message feed",
+        "reconfigure": "Change traffic message feed"
+      },
+      "step": {
+        "user": {
+          "title": "Traffic message feed",
+          "description": "Road works, traffic announcements, weight restrictions and exempted transports that touch the area. The messages are published in Finnish.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "message_types": "Message types",
+            "upcoming_days": "Road works starting within",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "message_types": "Leave empty for all types.",
+            "upcoming_days": "Days ahead. 0 shows only road works in force now."
+          }
+        },
+        "reconfigure": {
+          "title": "Traffic message feed",
+          "description": "Road works, traffic announcements, weight restrictions and exempted transports that touch the area. The messages are published in Finnish.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "message_types": "Message types",
+            "upcoming_days": "Road works starting within",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "message_types": "Leave empty for all types.",
+            "upcoming_days": "Days ahead. 0 shows only road works in force now."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "road_maintenance": {
+      "entry_type": "Road maintenance feed",
+      "initiate_flow": {
+        "user": "Add road maintenance feed",
+        "reconfigure": "Change road maintenance feed"
+      },
+      "step": {
+        "user": {
+          "title": "Road maintenance feed",
+          "description": "Maintenance vehicles such as snow ploughs and gritters on state roads in the area, and where they have worked. Most city streets are not included.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "tasks": "Tasks",
+            "max_age_minutes": "Maximum position age",
+            "show_routes": "Show where vehicles have worked",
+            "route_hours": "Routes from the last",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "tasks": "Leave empty for all tasks.",
+            "max_age_minutes": "Vehicles whose latest position is older than this are left out.",
+            "route_hours": "Hours, at most 24. Used only when routes are shown."
+          }
+        },
+        "reconfigure": {
+          "title": "Road maintenance feed",
+          "description": "Maintenance vehicles such as snow ploughs and gritters on state roads in the area, and where they have worked. Most city streets are not included.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "tasks": "Tasks",
+            "max_age_minutes": "Maximum position age",
+            "show_routes": "Show where vehicles have worked",
+            "route_hours": "Routes from the last",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "tasks": "Leave empty for all tasks.",
+            "max_age_minutes": "Vehicles whose latest position is older than this are left out.",
+            "route_hours": "Hours, at most 24. Used only when routes are shown."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "road_conditions": {
+      "entry_type": "Road condition feed",
+      "initiate_flow": {
+        "user": "Add road condition feed",
+        "reconfigure": "Change road condition feed"
+      },
+      "step": {
+        "user": {
+          "title": "Road condition feed",
+          "description": "Fintraffic's driving conditions for sections of the main roads in the area, now or forecast up to 12 hours ahead. The sensor's state is the number of sections with poor conditions.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "forecast": "Time",
+            "only_poor": "Only poor conditions",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "only_poor": "Leave out sections with normal driving conditions."
+          }
+        },
+        "reconfigure": {
+          "title": "Road condition feed",
+          "description": "Fintraffic's driving conditions for sections of the main roads in the area, now or forecast up to 12 hours ahead. The sensor's state is the number of sections with poor conditions.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "forecast": "Time",
+            "only_poor": "Only poor conditions",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "only_poor": "Leave out sections with normal driving conditions."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "weather_stations": {
+      "entry_type": "Road weather station feed",
+      "initiate_flow": {
+        "user": "Add road weather station feed",
+        "reconfigure": "Change road weather station feed"
+      },
+      "step": {
+        "user": {
+          "title": "Road weather station feed",
+          "description": "Road weather stations in the area with their road and air temperature, road surface, grip, wind and precipitation.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "marker_value": "Value on the map",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "marker_value": "Shown in each station's marker. Both temperatures are in the popup."
+          }
+        },
+        "reconfigure": {
+          "title": "Road weather station feed",
+          "description": "Road weather stations in the area with their road and air temperature, road surface, grip, wind and precipitation.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "marker_value": "Value on the map",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "marker_value": "Shown in each station's marker. Both temperatures are in the popup."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "weather_cameras": {
+      "entry_type": "Weather camera feed",
+      "initiate_flow": {
+        "user": "Add weather camera feed",
+        "reconfigure": "Change weather camera feed"
+      },
+      "step": {
+        "user": {
+          "title": "Weather camera feed",
+          "description": "Fintraffic's road weather cameras in the area, with the latest picture from each view.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor."
+          }
+        },
+        "reconfigure": {
+          "title": "Weather camera feed",
+          "description": "Fintraffic's road weather cameras in the area, with the latest picture from each view.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "nautical_warnings": {
+      "entry_type": "Nautical warning feed",
+      "initiate_flow": {
+        "user": "Add nautical warning feed",
+        "reconfigure": "Change nautical warning feed"
+      },
+      "step": {
+        "user": {
+          "title": "Nautical warning feed",
+          "description": "Traficom's nautical warnings in force that touch the area, such as faults in aids to navigation, dredging and firing exercises. Inland waters are included.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor."
+          }
+        },
+        "reconfigure": {
+          "title": "Nautical warning feed",
+          "description": "Traficom's nautical warnings in force that touch the area, such as faults in aids to navigation, dredging and firing exercises. Inland waters are included.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "water_restrictions": {
+      "entry_type": "Water restriction feed",
+      "initiate_flow": {
+        "user": "Add water restriction feed",
+        "reconfigure": "Change water restriction feed"
+      },
+      "step": {
+        "user": {
+          "title": "Water restriction feed",
+          "description": "Väylävirasto's standing restriction areas on the water that touch the area, such as speed limits, wake bans and motor vessel bans, on the sea and the inland waters. Their notes and exceptions are published in Finnish.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "restriction_types": "Restriction types",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "restriction_types": "Leave empty for all types. An area with several restrictions is included when one of them is chosen."
+          }
+        },
+        "reconfigure": {
+          "title": "Water restriction feed",
+          "description": "Väylävirasto's standing restriction areas on the water that touch the area, such as speed limits, wake bans and motor vessel bans, on the sea and the inland waters. Their notes and exceptions are published in Finnish.",
+          "data": {
+            "name": "Name",
+            "area": "Area",
+            "restriction_types": "Restriction types",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the name of the feed's sensor.",
+            "restriction_types": "Leave empty for all types. An area with several restrictions is included when one of them is chosen."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "area_radius": "Drag the circle's edge on the map to set a radius."
+      },
+      "abort": {
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "station_departures": {
+      "entry_type": "Station departures",
+      "initiate_flow": {
+        "user": "Add station departures",
+        "reconfigure": "Change station departures"
+      },
+      "step": {
+        "user": {
+          "title": "Station departures",
+          "description": "The next passenger trains to leave or reach the station.",
+          "data": {
+            "name": "Name",
+            "station": "Station",
+            "direction": "Trains",
+            "stops_at": "Stops at",
+            "departures": "Number of trains",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the sensor's name.",
+            "direction": "Both makes two sensors, one of departing and one of arriving trains. Can't be changed once added.",
+            "stops_at": "Only trains that stop at this station later, such as only those from Helsinki that go to Lappeenranta. Limits departing trains only. Leave empty to include all.",
+            "departures": "How many of the next trains each sensor lists, 1–20. Cancelled trains among them are listed too, and arrivals also show at most the latest two that have come in or were cancelled."
+          }
+        },
+        "reconfigure": {
+          "title": "Station departures",
+          "description": "The next passenger trains to leave or reach the station.",
+          "data": {
+            "name": "Name",
+            "station": "Station",
+            "stops_at": "Stops at",
+            "departures": "Number of trains",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "name": "Also the sensor's name.",
+            "stops_at": "Only trains that stop at this station later, such as only those from Helsinki that go to Lappeenranta. Limits departing trains only. Leave empty to include all.",
+            "departures": "How many of the next trains each sensor lists, 1–20. Cancelled trains among them are listed too, and arrivals also show at most the latest two that have come in or were cancelled."
+          }
+        }
+      },
+      "error": {
+        "name_required": "The name can't be empty.",
+        "stops_at_same_station": "Choose a station other than the one the trains leave from.",
+        "stops_at_departures_only": "Stops at limits departing trains only, so it can't be used with arrivals. Leave it empty."
+      },
+      "abort": {
+        "cannot_connect": "The station list couldn't be loaded from Digitraffic. Try again in a moment.",
+        "entry_not_loaded": "Digitraffic Live isn't running. Enable it, then add the feed.",
+        "reconfigure_successful": "Feed saved."
+      }
+    },
+    "port": {
+      "entry_type": "Port",
+      "initiate_flow": {
+        "user": "Add port",
+        "reconfigure": "Change port"
+      },
+      "step": {
+        "user": {
+          "title": "Port",
+          "description": "A port's winter navigation restrictions and suspensions, and for a Finnish port the ships arriving and leaving.",
+          "data": {
+            "port": "Port"
+          }
+        },
+        "port": {
+          "title": "{port}",
+          "description": "What to follow at the port.",
+          "data": {
+            "winter_location": "Follow winter navigation",
+            "port_calls": "Follow ships",
+            "departures": "Number of ships"
+          },
+          "data_description": {
+            "winter_location": "The port's traffic restrictions and suspensions.",
+            "port_calls": "The port's arriving and leaving ships.",
+            "departures": "How many of the next ships each sensor lists, 1–20. Arrivals also show at most the two that came in last."
+          }
+        },
+        "reconfigure": {
+          "title": "{port}",
+          "description": "What to follow at the port.",
+          "data": {
+            "winter_location": "Follow winter navigation",
+            "port_calls": "Follow ships",
+            "departures": "Number of ships"
+          },
+          "data_description": {
+            "winter_location": "The port's traffic restrictions and suspensions.",
+            "port_calls": "The port's arriving and leaving ships.",
+            "departures": "How many of the next ships each sensor lists, 1–20. Arrivals also show at most the two that came in last."
+          }
+        }
+      },
+      "error": {
+        "nothing_followed": "Choose winter navigation, ships or both."
+      },
+      "abort": {
+        "already_configured": "This port has already been added.",
+        "cannot_connect": "The port list couldn't be loaded from Digitraffic. Try again in a moment.",
+        "entry_not_loaded": "Digitraffic Live isn't running. Enable it, then add the port.",
+        "reconfigure_successful": "Port saved."
+      }
+    },
+    "road_weather_station": {
+      "entry_type": "Road weather station",
+      "initiate_flow": {
+        "user": "Add road weather station",
+        "reconfigure": "Change road weather station"
+      },
+      "step": {
+        "user": {
+          "title": "Road weather station",
+          "description": "Sensors for one of Fintraffic's road weather stations, such as road and air temperature, road surface, grip, wind, precipitation and visibility.",
+          "data": {
+            "station": "Station",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "station": "Stations are named after the road, municipality and place, for example vt6 Lappeenranta Kärki."
+          }
+        },
+        "reconfigure": {
+          "title": "Road weather station",
+          "description": "How often the values of {name} are fetched.",
+          "data": {
+            "refresh_seconds": "Update interval"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Station saved.",
+        "already_configured": "This station has already been added.",
+        "cannot_connect": "The station list couldn't be loaded from Digitraffic. Try again in a moment.",
+        "entry_not_loaded": "Digitraffic Live isn't running. Enable it, then add the station."
+      }
+    },
+    "weather_camera": {
+      "entry_type": "Weather camera",
+      "initiate_flow": {
+        "user": "Add weather camera",
+        "reconfigure": "Change weather camera"
+      },
+      "step": {
+        "user": {
+          "title": "Weather camera",
+          "description": "An image entity for each view of one of Fintraffic's road weather cameras. The picture updates when the camera takes a new one, about every ten minutes.",
+          "data": {
+            "camera": "Camera",
+            "refresh_seconds": "Update interval"
+          },
+          "data_description": {
+            "camera": "Cameras are named after the road, municipality and place, for example vt6 Lappeenranta Saimaan kanava."
+          }
+        },
+        "reconfigure": {
+          "title": "Weather camera",
+          "description": "How often {name} is checked for new pictures.",
+          "data": {
+            "refresh_seconds": "Update interval"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Camera saved.",
+        "already_configured": "This camera has already been added.",
+        "cannot_connect": "The camera list couldn't be loaded from Digitraffic. Try again in a moment.",
+        "entry_not_loaded": "Digitraffic Live isn't running. Enable it, then add the camera."
+      }
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "fi": "Suomi",
+        "en": "English"
+      }
+    },
+    "ship_types": {
+      "options": {
+        "cargo": "Cargo ships",
+        "tanker": "Tankers",
+        "passenger": "Passenger ships",
+        "pilot": "Pilot boats",
+        "tug": "Tugs",
+        "fishing": "Fishing vessels",
+        "pleasure": "Pleasure craft",
+        "other": "Other vessels"
+      }
+    },
+    "categories": {
+      "options": {
+        "long_distance": "Long-distance",
+        "commuter": "Commuter",
+        "cargo": "Cargo",
+        "locomotive": "Locomotive",
+        "test_drive": "Test drive",
+        "on_track_machines": "On-track machines",
+        "shunting": "Shunting"
+      }
+    },
+    "message_types": {
+      "options": {
+        "road_works": "Road works",
+        "traffic_announcements": "Traffic announcements",
+        "weight_restrictions": "Weight restrictions",
+        "exempted_transports": "Exempted transports"
+      }
+    },
+    "forecast": {
+      "options": {
+        "0h": "Now",
+        "2h": "In 2 hours",
+        "4h": "In 4 hours",
+        "6h": "In 6 hours",
+        "12h": "In 12 hours"
+      }
+    },
+    "tasks": {
+      "options": {
+        "brushing": "Brushing",
+        "brush_clearing": "Brush clearing",
+        "cleansing_of_bridges": "Cleansing of bridges",
+        "cleansing_of_rest_areas": "Cleansing of rest areas",
+        "cleansing_of_traffic_signs": "Cleansing of traffic signs",
+        "clients_quality_control": "Clients quality control",
+        "compaction_by_rolling": "Compaction by rolling",
+        "crack_filling": "Crack filling",
+        "ditching": "Ditching",
+        "dust_binding_of_gravel_road_surface": "Dust binding of gravel road surface",
+        "dust_binding_of_paved_road_surface": "Dust binding of paved road surface",
+        "ensuring_traffic_in_rasputitsa": "Ensuring traffic in frost heave damage location",
+        "filling_of_gravel_road_shoulders": "Filling of gravel road shoulders",
+        "filling_of_road_shoulders": "Filling of paved road shoulders",
+        "garbage_ollection": "Garbage collection",
+        "group_replacement_of_lamps": "Group replacement of lamps",
+        "heating": "Heating",
+        "levelling_gravel_road_surface": "Levelling gravel road surface",
+        "levelling_of_road_shoulders": "Levelling of road shoulders",
+        "levelling_of_road_shoulders_under_railing": "Levelling of road shoulders under the railing",
+        "levelling_of_road_surface": "Levelling of road surface",
+        "line_sanding": "Line sanding",
+        "lowering_of_snowbanks": "Lowering of snowbanks",
+        "maintenance_of_guide_signs_and_reflector_posts": "Maintenance of guide signs and reflector posts",
+        "mechanical_cut": "Mechanical cut",
+        "mixing_or_stabilization": "Mixing or stabilization",
+        "other": "Other",
+        "other_operations_of_lighting_contracts": "Other operations of lighting contracts",
+        "patching": "Patching",
+        "paving": "Paving",
+        "ploughing_and_slush_removal": "Ploughing and slush removal",
+        "ploughing_of_slush_ditch": "Ploughing of slush ditch",
+        "preventing_melting_water_problems": "Preventing melting water problems",
+        "removal_of_bulge_ice": "Removal of bulge ice",
+        "renewal_of_edge_columns": "Renewal of reflector posts",
+        "reshaping_gravel_road_surface": "Reshaping gravel road surface",
+        "road_inspections": "Road inspections",
+        "road_markings": "Road markings",
+        "road_state_checking": "Road state checking",
+        "safety_equipment": "Safety equipment",
+        "salting": "Salting",
+        "service_round": "Service round",
+        "snow_ploughing_sticks_and_snow_fences": "Snow-ploughing sticks and snow fences",
+        "spot_sanding": "Spot sanding",
+        "spreading_of_crush": "Spreading of crush",
+        "transfer_of_snow": "Transfer of snow",
+        "unknown": "Unknown"
+      }
+    },
+    "marker_value": {
+      "options": {
+        "air_temperature": "Air temperature",
+        "road_temperature": "Road temperature"
+      }
+    },
+    "restriction_types": {
+      "options": {
+        "speed_limit": "Speed limits",
+        "no_wake": "Wake bans",
+        "no_motor_vessels": "Motor vessel bans",
+        "power_limit": "Engine power limits",
+        "no_jet_skis": "Jet ski bans",
+        "no_water_skiing": "Water-skiing bans",
+        "no_windsurfing": "Windsurfing bans",
+        "no_anchoring": "Anchoring bans",
+        "no_berthing": "Berthing bans",
+        "other": "Other restrictions"
+      }
+    },
+    "direction": {
+      "options": {
+        "departures": "Departures",
+        "arrivals": "Arrivals",
+        "both": "Both"
+      }
+    }
+  },
+  "services": {
+    "get_train_composition": {
+      "name": "Get train composition",
+      "description": "Returns a train's cars and services as map feed popup rows. The map card calls this when a train's popup opens.",
+      "fields": {
+        "departure_date": {
+          "name": "Departure date",
+          "description": "The date the train left its first station."
+        },
+        "train_number": {
+          "name": "Train number",
+          "description": "For example 8 for IC 8."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Digitraffic Live isn't set up or is disabled."
+    },
+    "request_failed": {
+      "message": "Digitraffic request failed: {error}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "road_temperature": {
+        "name": "Road temperature"
+      },
+      "air_temperature": {
+        "name": "Air temperature"
+      },
+      "road_surface": {
+        "name": "Road surface",
+        "state": {
+          "dry": "Dry",
+          "moist": "Moist",
+          "wet": "Wet",
+          "wet_salty": "Wet and salty",
+          "frost": "Frost",
+          "snow": "Snow",
+          "ice": "Ice",
+          "probably_moist_salty": "Probably moist and salty",
+          "slushy": "Slushy"
+        }
+      },
+      "grip": {
+        "name": "Grip"
+      },
+      "grip_condition": {
+        "name": "Grip condition",
+        "state": {
+          "good": "Good grip",
+          "fair": "Fair grip",
+          "good_winter": "Good winter conditions",
+          "fair_winter": "Fair winter conditions",
+          "slippery": "Slippery",
+          "very_slippery": "Very slippery"
+        }
+      },
+      "road_warning": {
+        "name": "Road weather warning",
+        "state": {
+          "ok": "OK",
+          "beware": "Beware",
+          "alarm": "Alarm",
+          "frost": "Frost",
+          "rain": "Rain"
+        }
+      },
+      "wind_speed": {
+        "name": "Wind speed"
+      },
+      "wind_gusts": {
+        "name": "Wind gusts"
+      },
+      "precipitation": {
+        "name": "Precipitation",
+        "state": {
+          "none": "None",
+          "light": "Light rain",
+          "moderate": "Moderate rain",
+          "heavy": "Heavy rain",
+          "light_snow": "Light snow or sleet",
+          "moderate_snow": "Moderate snow or sleet",
+          "heavy_snow": "Heavy snow or sleet"
+        }
+      },
+      "precipitation_type": {
+        "name": "Precipitation type",
+        "state": {
+          "none": "None",
+          "very_light": "Very light precipitation",
+          "drizzle": "Drizzle",
+          "rain": "Rain",
+          "snow": "Snow",
+          "wet_sleet": "Wet sleet",
+          "sleet": "Sleet",
+          "hail": "Hail",
+          "ice_crystals": "Ice crystals",
+          "snow_grains": "Snow grains",
+          "graupel": "Graupel",
+          "freezing_drizzle": "Freezing drizzle",
+          "freezing_rain": "Freezing rain"
+        }
+      },
+      "rain_intensity": {
+        "name": "Rain intensity"
+      },
+      "visibility": {
+        "name": "Visibility"
+      },
+      "station_arrivals": {
+        "name": "Arrivals"
+      },
+      "port_restriction": {
+        "name": "Traffic restriction",
+        "state": {
+          "none": "No restriction",
+          "restricted": "Restriction in force"
+        }
+      },
+      "port_departures": {
+        "name": "Departures"
+      },
+      "port_arrivals": {
+        "name": "Arrivals"
+      }
+    },
+    "binary_sensor": {
+      "port_suspension": {
+        "name": "Suspension",
+        "state_attributes": {
+          "reason": {
+            "state": {
+              "bad_weather": "Bad weather",
+              "crew_change": "Crew change"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,901 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Digitraffic Live",
+        "description": "Fintrafficin Digitrafficin laivat, junat ja tieliikenteen tiedot reaaliajassa karttasyötteinä. Lisää syötteet integraation sivulta, kun tämä on valmis.",
+        "data": {
+          "language": "Kieli"
+        },
+        "data_description": {
+          "language": "Kieli, jolla syötteisiin kirjoitetaan tekstit, kuten alustyypit ja ponnahdusikkunan rivit."
+        }
+      },
+      "reconfigure": {
+        "title": "Digitraffic Live",
+        "data": {
+          "language": "Kieli"
+        },
+        "data_description": {
+          "language": "Kieli, jolla syötteisiin kirjoitetaan tekstit, kuten alustyypit ja ponnahdusikkunan rivit."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Digitraffic Live on jo käytössä. Lisää syötteitä integraation sivulta.",
+      "reconfigure_successful": "Asetukset tallennettu."
+    }
+  },
+  "config_subentries": {
+    "ships": {
+      "entry_type": "Laivasyöte",
+      "initiate_flow": {
+        "user": "Lisää laivasyöte",
+        "reconfigure": "Muokkaa laivasyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Laivasyöte",
+          "description": "Alukset, joiden AIS-sijainti on alueella. Useimmat pienet huviveneet eivät lähetä AIS-tietoja.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "ship_types": "Alustyypit",
+            "include_moored": "Näytä myös kiinnittyneet ja ankkuroidut alukset",
+            "icebreakers": "Korosta jäänmurtajat",
+            "max_age_minutes": "Sijainnin enimmäisikä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "ship_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
+            "icebreakers": "Käyttää talvimerenkulun tietoja. Jäänmurtajat näytetään muista suodattimista riippumatta.",
+            "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+          }
+        },
+        "reconfigure": {
+          "title": "Laivasyöte",
+          "description": "Alukset, joiden AIS-sijainti on alueella. Useimmat pienet huviveneet eivät lähetä AIS-tietoja.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "ship_types": "Alustyypit",
+            "include_moored": "Näytä myös kiinnittyneet ja ankkuroidut alukset",
+            "icebreakers": "Korosta jäänmurtajat",
+            "max_age_minutes": "Sijainnin enimmäisikä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "ship_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
+            "icebreakers": "Käyttää talvimerenkulun tietoja. Jäänmurtajat näytetään muista suodattimista riippumatta.",
+            "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "trains": {
+      "entry_type": "Junasyöte",
+      "initiate_flow": {
+        "user": "Lisää junasyöte",
+        "reconfigure": "Muokkaa junasyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Junasyöte",
+          "description": "Kulussa olevat junat, joilla on GPS-sijainti. Rajaa syötettä reitin asemilla, alueella tai molemmilla.",
+          "data": {
+            "name": "Nimi",
+            "route": "Reitin asemat",
+            "categories": "Junatyypit",
+            "use_area": "Rajaa alueeseen",
+            "area": "Alue",
+            "max_age_minutes": "Sijainnin enimmäisikä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "route": "Vain junat, jotka pysähtyvät jokaisella valitulla asemalla, esim. Lappeenranta, tai Helsinki ja Lappeenranta.",
+            "categories": "Jätä tyhjäksi, niin mukana ovat kaikki junatyypit.",
+            "area": "Käytössä vain, kun \"Rajaa alueeseen\" on päällä.",
+            "max_age_minutes": "Junat, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+          }
+        },
+        "reconfigure": {
+          "title": "Junasyöte",
+          "description": "Kulussa olevat junat, joilla on GPS-sijainti. Rajaa syötettä reitin asemilla, alueella tai molemmilla.",
+          "data": {
+            "name": "Nimi",
+            "route": "Reitin asemat",
+            "categories": "Junatyypit",
+            "use_area": "Rajaa alueeseen",
+            "area": "Alue",
+            "max_age_minutes": "Sijainnin enimmäisikä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "route": "Vain junat, jotka pysähtyvät jokaisella valitulla asemalla, esim. Lappeenranta, tai Helsinki ja Lappeenranta.",
+            "categories": "Jätä tyhjäksi, niin mukana ovat kaikki junatyypit.",
+            "area": "Käytössä vain, kun \"Rajaa alueeseen\" on päällä.",
+            "max_age_minutes": "Junat, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "route_or_area": "Valitse reitin asemat, laita \"Rajaa alueeseen\" päälle tai molemmat.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "cannot_connect": "Asemaluetteloa ei saatu ladattua Digitrafficista. Yritä hetken päästä uudelleen.",
+        "entry_not_loaded": "Digitraffic Live ei ole käynnissä. Ota se käyttöön ja lisää sitten syöte.",
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "traffic_messages": {
+      "entry_type": "Liikennetiedotesyöte",
+      "initiate_flow": {
+        "user": "Lisää liikennetiedotesyöte",
+        "reconfigure": "Muokkaa liikennetiedotesyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Liikennetiedotesyöte",
+          "description": "Tietyöt, liikennetiedotteet, painorajoitukset ja erikoiskuljetukset, jotka osuvat alueelle.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "message_types": "Tiedotetyypit",
+            "upcoming_days": "Tietyöt, jotka alkavat",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "message_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
+            "upcoming_days": "Päivää eteenpäin. 0 näyttää vain nyt voimassa olevat tietyöt."
+          }
+        },
+        "reconfigure": {
+          "title": "Liikennetiedotesyöte",
+          "description": "Tietyöt, liikennetiedotteet, painorajoitukset ja erikoiskuljetukset, jotka osuvat alueelle.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "message_types": "Tiedotetyypit",
+            "upcoming_days": "Tietyöt, jotka alkavat",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "message_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
+            "upcoming_days": "Päivää eteenpäin. 0 näyttää vain nyt voimassa olevat tietyöt."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "road_maintenance": {
+      "entry_type": "Kunnossapitosyöte",
+      "initiate_flow": {
+        "user": "Lisää kunnossapitosyöte",
+        "reconfigure": "Muokkaa kunnossapitosyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Kunnossapitosyöte",
+          "description": "Kunnossapitoajoneuvot, kuten aurat ja hiekoitusautot, alueen maanteillä sekä reitit, joilla ne ovat työskennelleet. Useimmat katuverkon kadut eivät ole mukana.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "tasks": "Tehtävät",
+            "max_age_minutes": "Sijainnin enimmäisikä",
+            "show_routes": "Näytä, missä ajoneuvot ovat työskennelleet",
+            "route_hours": "Reitit viimeisiltä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "tasks": "Jätä tyhjäksi, niin mukana ovat kaikki tehtävät.",
+            "max_age_minutes": "Ajoneuvot, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
+            "route_hours": "Tuntia, enintään 24. Käytössä vain, kun reitit näytetään."
+          }
+        },
+        "reconfigure": {
+          "title": "Kunnossapitosyöte",
+          "description": "Kunnossapitoajoneuvot, kuten aurat ja hiekoitusautot, alueen maanteillä sekä reitit, joilla ne ovat työskennelleet. Useimmat katuverkon kadut eivät ole mukana.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "tasks": "Tehtävät",
+            "max_age_minutes": "Sijainnin enimmäisikä",
+            "show_routes": "Näytä, missä ajoneuvot ovat työskennelleet",
+            "route_hours": "Reitit viimeisiltä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "tasks": "Jätä tyhjäksi, niin mukana ovat kaikki tehtävät.",
+            "max_age_minutes": "Ajoneuvot, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
+            "route_hours": "Tuntia, enintään 24. Käytössä vain, kun reitit näytetään."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "road_conditions": {
+      "entry_type": "Kelisyöte",
+      "initiate_flow": {
+        "user": "Lisää kelisyöte",
+        "reconfigure": "Muokkaa kelisyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Kelisyöte",
+          "description": "Fintrafficin ajokeli alueen pääteiden osuuksilla nyt tai ennusteena enintään 12 tunnin päähän. Sensorin tila on huonon kelin osuuksien määrä.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "forecast": "Ajankohta",
+            "only_poor": "Vain huono keli",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "only_poor": "Jätä pois osuudet, joilla on normaali ajokeli."
+          }
+        },
+        "reconfigure": {
+          "title": "Kelisyöte",
+          "description": "Fintrafficin ajokeli alueen pääteiden osuuksilla nyt tai ennusteena enintään 12 tunnin päähän. Sensorin tila on huonon kelin osuuksien määrä.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "forecast": "Ajankohta",
+            "only_poor": "Vain huono keli",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "only_poor": "Jätä pois osuudet, joilla on normaali ajokeli."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "weather_stations": {
+      "entry_type": "Tiesääasemasyöte",
+      "initiate_flow": {
+        "user": "Lisää tiesääasemasyöte",
+        "reconfigure": "Muokkaa tiesääasemasyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Tiesääasemasyöte",
+          "description": "Alueen tiesääasemat ja niiden tien ja ilman lämpötila, tienpinta, pito, tuuli ja sade.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "marker_value": "Arvo kartalla",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "marker_value": "Näytetään aseman merkissä. Molemmat lämpötilat näkyvät ponnahdusikkunassa."
+          }
+        },
+        "reconfigure": {
+          "title": "Tiesääasemasyöte",
+          "description": "Alueen tiesääasemat ja niiden tien ja ilman lämpötila, tienpinta, pito, tuuli ja sade.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "marker_value": "Arvo kartalla",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "marker_value": "Näytetään aseman merkissä. Molemmat lämpötilat näkyvät ponnahdusikkunassa."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "weather_cameras": {
+      "entry_type": "Kelikamerasyöte",
+      "initiate_flow": {
+        "user": "Lisää kelikamerasyöte",
+        "reconfigure": "Muokkaa kelikamerasyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Kelikamerasyöte",
+          "description": "Alueen Fintrafficin kelikamerat ja kunkin näkymän uusin kuva.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi."
+          }
+        },
+        "reconfigure": {
+          "title": "Kelikamerasyöte",
+          "description": "Alueen Fintrafficin kelikamerat ja kunkin näkymän uusin kuva.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "nautical_warnings": {
+      "entry_type": "Merivaroitussyöte",
+      "initiate_flow": {
+        "user": "Lisää merivaroitussyöte",
+        "reconfigure": "Muokkaa merivaroitussyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Merivaroitussyöte",
+          "description": "Traficomin voimassa olevat merivaroitukset, jotka osuvat alueelle, kuten turvalaitteiden viat, ruoppaukset ja ampumaharjoitukset. Mukana ovat myös sisävedet.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi."
+          }
+        },
+        "reconfigure": {
+          "title": "Merivaroitussyöte",
+          "description": "Traficomin voimassa olevat merivaroitukset, jotka osuvat alueelle, kuten turvalaitteiden viat, ruoppaukset ja ampumaharjoitukset. Mukana ovat myös sisävedet.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "water_restrictions": {
+      "entry_type": "Vesiliikenteen rajoitussyöte",
+      "initiate_flow": {
+        "user": "Lisää vesiliikenteen rajoitussyöte",
+        "reconfigure": "Muokkaa vesiliikenteen rajoitussyötettä"
+      },
+      "step": {
+        "user": {
+          "title": "Vesiliikenteen rajoitussyöte",
+          "description": "Väyläviraston pysyvät vesiliikenteen rajoitusalueet, jotka osuvat alueelle, kuten nopeusrajoitukset, aallokon aiheuttamisen kiellot ja moottorilla kulkemisen kiellot, merellä ja sisävesillä. Niiden lisätiedot ja poikkeukset julkaistaan suomeksi.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "restriction_types": "Rajoitustyypit",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "restriction_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit. Alue, jolla on useita rajoituksia, on mukana, kun yksi niistä on valittu."
+          }
+        },
+        "reconfigure": {
+          "title": "Vesiliikenteen rajoitussyöte",
+          "description": "Väyläviraston pysyvät vesiliikenteen rajoitusalueet, jotka osuvat alueelle, kuten nopeusrajoitukset, aallokon aiheuttamisen kiellot ja moottorilla kulkemisen kiellot, merellä ja sisävesillä. Niiden lisätiedot ja poikkeukset julkaistaan suomeksi.",
+          "data": {
+            "name": "Nimi",
+            "area": "Alue",
+            "restriction_types": "Rajoitustyypit",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös syötteen sensorin nimi.",
+            "restriction_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit. Alue, jolla on useita rajoituksia, on mukana, kun yksi niistä on valittu."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "area_radius": "Aseta säde vetämällä ympyrän reunaa kartalla."
+      },
+      "abort": {
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "station_departures": {
+      "entry_type": "Aseman lähdöt",
+      "initiate_flow": {
+        "user": "Lisää aseman lähdöt",
+        "reconfigure": "Muokkaa aseman lähtöjä"
+      },
+      "step": {
+        "user": {
+          "title": "Aseman lähdöt",
+          "description": "Seuraavat matkustajajunat, jotka lähtevät asemalta tai saapuvat sille.",
+          "data": {
+            "name": "Nimi",
+            "station": "Asema",
+            "direction": "Junat",
+            "stops_at": "Pysähtyy asemalla",
+            "departures": "Junien määrä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös sensorin nimi.",
+            "direction": "Molemmat luo kaksi sensoria, toisen lähtevistä ja toisen saapuvista junista. Ei muutettavissa lisäämisen jälkeen.",
+            "stops_at": "Vain junat, jotka pysähtyvät myöhemmin tällä asemalla, esim. Helsingistä vain Lappeenrantaan kulkevat. Rajaa vain lähteviä junia. Jätä tyhjäksi, niin mukana ovat kaikki.",
+            "departures": "Kuinka monta seuraavaa junaa kukin sensori listaa, 1–20. Perutut vuorot niiden välissä näkyvät lisäksi, ja saapuvissa näytetään enintään kaksi viimeisintä saapunutta tai peruttua."
+          }
+        },
+        "reconfigure": {
+          "title": "Aseman lähdöt",
+          "description": "Seuraavat matkustajajunat, jotka lähtevät asemalta tai saapuvat sille.",
+          "data": {
+            "name": "Nimi",
+            "station": "Asema",
+            "stops_at": "Pysähtyy asemalla",
+            "departures": "Junien määrä",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "name": "Myös sensorin nimi.",
+            "stops_at": "Vain junat, jotka pysähtyvät myöhemmin tällä asemalla, esim. Helsingistä vain Lappeenrantaan kulkevat. Rajaa vain lähteviä junia. Jätä tyhjäksi, niin mukana ovat kaikki.",
+            "departures": "Kuinka monta seuraavaa junaa kukin sensori listaa, 1–20. Perutut vuorot niiden välissä näkyvät lisäksi, ja saapuvissa näytetään enintään kaksi viimeisintä saapunutta tai peruttua."
+          }
+        }
+      },
+      "error": {
+        "name_required": "Nimi ei voi olla tyhjä.",
+        "stops_at_same_station": "Valitse jokin muu asema kuin se, jolta junat lähtevät.",
+        "stops_at_departures_only": "Pysähtyy asemalla rajaa vain lähteviä junia, joten sitä ei voi käyttää saapuvien kanssa. Jätä se tyhjäksi."
+      },
+      "abort": {
+        "cannot_connect": "Asemaluetteloa ei saatu ladattua Digitrafficista. Yritä hetken päästä uudelleen.",
+        "entry_not_loaded": "Digitraffic Live ei ole käynnissä. Ota se käyttöön ja lisää sitten syöte.",
+        "reconfigure_successful": "Syöte tallennettu."
+      }
+    },
+    "port": {
+      "entry_type": "Satama",
+      "initiate_flow": {
+        "user": "Lisää satama",
+        "reconfigure": "Muokkaa satamaa"
+      },
+      "step": {
+        "user": {
+          "title": "Satama",
+          "description": "Sataman talvimerenkulun liikennerajoitukset ja keskeytykset, ja suomalaisen sataman saapuvat ja lähtevät alukset.",
+          "data": {
+            "port": "Satama"
+          }
+        },
+        "port": {
+          "title": "{port}",
+          "description": "Mitä satamasta seurataan.",
+          "data": {
+            "winter_location": "Seuraa talvimerenkulkua",
+            "port_calls": "Seuraa aluksia",
+            "departures": "Alusten määrä"
+          },
+          "data_description": {
+            "winter_location": "Sataman liikennerajoitukset ja keskeytykset.",
+            "port_calls": "Sataman saapuvat ja lähtevät alukset.",
+            "departures": "Kuinka monta seuraavaa alusta kukin sensori listaa, 1–20. Saapuvissa näytetään lisäksi enintään kaksi viimeksi saapunutta."
+          }
+        },
+        "reconfigure": {
+          "title": "{port}",
+          "description": "Mitä satamasta seurataan.",
+          "data": {
+            "winter_location": "Seuraa talvimerenkulkua",
+            "port_calls": "Seuraa aluksia",
+            "departures": "Alusten määrä"
+          },
+          "data_description": {
+            "winter_location": "Sataman liikennerajoitukset ja keskeytykset.",
+            "port_calls": "Sataman saapuvat ja lähtevät alukset.",
+            "departures": "Kuinka monta seuraavaa alusta kukin sensori listaa, 1–20. Saapuvissa näytetään lisäksi enintään kaksi viimeksi saapunutta."
+          }
+        }
+      },
+      "error": {
+        "nothing_followed": "Valitse talvimerenkulku, alukset tai molemmat."
+      },
+      "abort": {
+        "already_configured": "Tämä satama on jo lisätty.",
+        "cannot_connect": "Satamaluetteloa ei saatu ladattua Digitrafficista. Yritä hetken päästä uudelleen.",
+        "entry_not_loaded": "Digitraffic Live ei ole käynnissä. Ota se käyttöön ja lisää satama sitten.",
+        "reconfigure_successful": "Satama tallennettu."
+      }
+    },
+    "road_weather_station": {
+      "entry_type": "Tiesääasema",
+      "initiate_flow": {
+        "user": "Lisää tiesääasema",
+        "reconfigure": "Muokkaa tiesääasemaa"
+      },
+      "step": {
+        "user": {
+          "title": "Tiesääasema",
+          "description": "Anturit yhdelle Fintrafficin tiesääasemalle, kuten tien ja ilman lämpötila, tienpinta, pito, tuuli, sade ja näkyvyys.",
+          "data": {
+            "station": "Asema",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "station": "Asemat on nimetty tien, kunnan ja paikan mukaan, esimerkiksi vt6 Lappeenranta Kärki."
+          }
+        },
+        "reconfigure": {
+          "title": "Tiesääasema",
+          "description": "Kuinka usein aseman {name} arvot haetaan.",
+          "data": {
+            "refresh_seconds": "Päivitysväli"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Asema tallennettu.",
+        "already_configured": "Tämä asema on jo lisätty.",
+        "cannot_connect": "Asemaluetteloa ei saatu ladattua Digitrafficista. Yritä hetken kuluttua uudelleen.",
+        "entry_not_loaded": "Digitraffic Live ei ole käynnissä. Ota se käyttöön ja lisää asema sitten."
+      }
+    },
+    "weather_camera": {
+      "entry_type": "Kelikamera",
+      "initiate_flow": {
+        "user": "Lisää kelikamera",
+        "reconfigure": "Muokkaa kelikameraa"
+      },
+      "step": {
+        "user": {
+          "title": "Kelikamera",
+          "description": "Kuvaentiteetti yhden Fintrafficin kelikameran jokaiselle näkymälle. Kuva päivittyy, kun kamera ottaa uuden, noin kymmenen minuutin välein.",
+          "data": {
+            "camera": "Kamera",
+            "refresh_seconds": "Päivitysväli"
+          },
+          "data_description": {
+            "camera": "Kamerat on nimetty tien, kunnan ja paikan mukaan, esimerkiksi vt6 Lappeenranta Saimaan kanava."
+          }
+        },
+        "reconfigure": {
+          "title": "Kelikamera",
+          "description": "Kuinka usein kameran {name} uudet kuvat tarkistetaan.",
+          "data": {
+            "refresh_seconds": "Päivitysväli"
+          }
+        }
+      },
+      "abort": {
+        "reconfigure_successful": "Kamera tallennettu.",
+        "already_configured": "Tämä kamera on jo lisätty.",
+        "cannot_connect": "Kameraluetteloa ei saatu ladattua Digitrafficista. Yritä hetken kuluttua uudelleen.",
+        "entry_not_loaded": "Digitraffic Live ei ole käynnissä. Ota se käyttöön ja lisää kamera sitten."
+      }
+    }
+  },
+  "selector": {
+    "language": {
+      "options": {
+        "fi": "Suomi",
+        "en": "English"
+      }
+    },
+    "ship_types": {
+      "options": {
+        "cargo": "Rahtialukset",
+        "tanker": "Säiliöalukset",
+        "passenger": "Matkustaja-alukset",
+        "pilot": "Luotsiveneet",
+        "tug": "Hinaajat",
+        "fishing": "Kalastusalukset",
+        "pleasure": "Huviveneet",
+        "other": "Muut alukset"
+      }
+    },
+    "categories": {
+      "options": {
+        "long_distance": "Kaukoliikenne",
+        "commuter": "Lähiliikenne",
+        "cargo": "Tavaraliikenne",
+        "locomotive": "Veturit",
+        "test_drive": "Koeajot",
+        "on_track_machines": "Ratatyökoneet",
+        "shunting": "Vaihtotyö"
+      }
+    },
+    "message_types": {
+      "options": {
+        "road_works": "Tietyöt",
+        "traffic_announcements": "Liikennetiedotteet",
+        "weight_restrictions": "Painorajoitukset",
+        "exempted_transports": "Erikoiskuljetukset"
+      }
+    },
+    "forecast": {
+      "options": {
+        "0h": "Nyt",
+        "2h": "2 tunnin päästä",
+        "4h": "4 tunnin päästä",
+        "6h": "6 tunnin päästä",
+        "12h": "12 tunnin päästä"
+      }
+    },
+    "tasks": {
+      "options": {
+        "brushing": "Harjaus",
+        "brush_clearing": "Koneellinen vesakonraivaus",
+        "cleansing_of_bridges": "Siltojen puhdistus",
+        "cleansing_of_rest_areas": "L- ja p-alueiden puhdistus",
+        "cleansing_of_traffic_signs": "Liikennemerkkien puhdistus",
+        "clients_quality_control": "Tilaajan laadunvalvonta",
+        "compaction_by_rolling": "Jyräys",
+        "crack_filling": "Päällysteiden juotostyöt",
+        "ditching": "Ojitus",
+        "dust_binding_of_gravel_road_surface": "Sorateiden pölynsidonta",
+        "dust_binding_of_paved_road_surface": "Päällystetyn tien pölynsidonta",
+        "ensuring_traffic_in_rasputitsa": "Liikenteen varmistaminen kelirikkokohteessa",
+        "filling_of_gravel_road_shoulders": "Sorapientareen täyttö",
+        "filling_of_road_shoulders": "Päällystetyn tien sorapientareen täyttö",
+        "garbage_ollection": "Roskien keruu",
+        "group_replacement_of_lamps": "Valaisimien ryhmävaihto",
+        "heating": "Kuumennus",
+        "levelling_gravel_road_surface": "Sorateiden tasaus",
+        "levelling_of_road_shoulders": "Palteen poisto",
+        "levelling_of_road_shoulders_under_railing": "Palteen poisto kaiteen alta",
+        "levelling_of_road_surface": "Pinnan tasaus",
+        "line_sanding": "Linjahiekoitus",
+        "lowering_of_snowbanks": "Lumivallien madaltaminen",
+        "maintenance_of_guide_signs_and_reflector_posts": "Liikenteen opasteiden ja ohjauslaitteiden hoito sekä reunapaalujen kunnossapito",
+        "mechanical_cut": "Koneellinen niitto",
+        "mixing_or_stabilization": "Sekoitus tai stabilointi",
+        "other": "Muu",
+        "other_operations_of_lighting_contracts": "Muut valaistusurakoiden toimenpiteet",
+        "patching": "Päällysteiden paikkaus",
+        "paving": "Asfaltointi",
+        "ploughing_and_slush_removal": "Auraus ja sohjonpoisto",
+        "ploughing_of_slush_ditch": "Sohjo-ojien teko",
+        "preventing_melting_water_problems": "Sulamisveden haittojen torjunta",
+        "removal_of_bulge_ice": "Paannejään poisto",
+        "renewal_of_edge_columns": "Reunapaalujen uusiminen",
+        "reshaping_gravel_road_surface": "Sorateiden muokkaushöyläys",
+        "road_inspections": "Tiestötarkastus",
+        "road_markings": "Tiemerkintä",
+        "road_state_checking": "Kelintarkastus",
+        "safety_equipment": "Turvalaite",
+        "salting": "Suolaus",
+        "service_round": "Huoltokierros",
+        "snow_ploughing_sticks_and_snow_fences": "Aurausviitoitus ja kinostimet",
+        "spot_sanding": "Pistehiekoitus",
+        "spreading_of_crush": "Sorastus",
+        "transfer_of_snow": "Lumensiirto",
+        "unknown": "Tuntematon"
+      }
+    },
+    "marker_value": {
+      "options": {
+        "air_temperature": "Ilman lämpötila",
+        "road_temperature": "Tien lämpötila"
+      }
+    },
+    "restriction_types": {
+      "options": {
+        "speed_limit": "Nopeusrajoitukset",
+        "no_wake": "Aallokon aiheuttamisen kiellot",
+        "no_motor_vessels": "Moottorilla kulkemisen kiellot",
+        "power_limit": "Tehorajoitukset",
+        "no_jet_skis": "Vesiskootterikiellot",
+        "no_water_skiing": "Vesihiihtokiellot",
+        "no_windsurfing": "Purjelautailukiellot",
+        "no_anchoring": "Ankkurin käyttökiellot",
+        "no_berthing": "Pysäköimiskiellot",
+        "other": "Muut rajoitukset"
+      }
+    },
+    "direction": {
+      "options": {
+        "departures": "Lähtevät",
+        "arrivals": "Saapuvat",
+        "both": "Molemmat"
+      }
+    }
+  },
+  "services": {
+    "get_train_composition": {
+      "name": "Hae junan kokoonpano",
+      "description": "Palauttaa junan vaunut ja palvelut karttasyötteen ponnahdusikkunan riveinä. Korttikartta kutsuu tätä, kun junan ponnahdusikkuna avataan.",
+      "fields": {
+        "departure_date": {
+          "name": "Lähtöpäivä",
+          "description": "Päivä, jona juna lähti ensimmäiseltä asemaltaan."
+        },
+        "train_number": {
+          "name": "Junan numero",
+          "description": "Esimerkiksi 8 junalle IC 8."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "not_loaded": {
+      "message": "Digitraffic Live ei ole käytössä."
+    },
+    "request_failed": {
+      "message": "Digitraffic-pyyntö epäonnistui: {error}"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "road_temperature": {
+        "name": "Tien lämpötila"
+      },
+      "air_temperature": {
+        "name": "Ilman lämpötila"
+      },
+      "road_surface": {
+        "name": "Tienpinta",
+        "state": {
+          "dry": "Kuiva",
+          "moist": "Kostea",
+          "wet": "Märkä",
+          "wet_salty": "Märkä ja suolattu",
+          "frost": "Kuura",
+          "snow": "Lumi",
+          "ice": "Jää",
+          "probably_moist_salty": "Tod.näk. kostea, suolattu",
+          "slushy": "Sohjoinen"
+        }
+      },
+      "grip": {
+        "name": "Pito"
+      },
+      "grip_condition": {
+        "name": "Ajokeli",
+        "state": {
+          "good": "Hyvä pito",
+          "fair": "Tyydyttävä pito",
+          "good_winter": "Hyvä talvikeli",
+          "fair_winter": "Kohtalainen talvikeli",
+          "slippery": "Liukas",
+          "very_slippery": "Erittäin liukas"
+        }
+      },
+      "road_warning": {
+        "name": "Tiesäävaroitus",
+        "state": {
+          "ok": "OK",
+          "beware": "Varo",
+          "alarm": "Hälytys",
+          "frost": "Kuura",
+          "rain": "Sade"
+        }
+      },
+      "wind_speed": {
+        "name": "Tuulen nopeus"
+      },
+      "wind_gusts": {
+        "name": "Puuskat"
+      },
+      "precipitation": {
+        "name": "Sade",
+        "state": {
+          "none": "Poutaa",
+          "light": "Heikkoa vesisadetta",
+          "moderate": "Kohtalaista vesisadetta",
+          "heavy": "Runsasta vesisadetta",
+          "light_snow": "Heikkoa lumi- tai räntäsadetta",
+          "moderate_snow": "Kohtalaista lumi- tai räntäsadetta",
+          "heavy_snow": "Runsasta lumi- tai räntäsadetta"
+        }
+      },
+      "precipitation_type": {
+        "name": "Sateen olomuoto",
+        "state": {
+          "none": "Poutaa",
+          "very_light": "Hyvin heikkoa sadetta",
+          "drizzle": "Tihkua",
+          "rain": "Vesisadetta",
+          "snow": "Lumisadetta",
+          "wet_sleet": "Märkää räntää",
+          "sleet": "Räntää",
+          "hail": "Rakeita",
+          "ice_crystals": "Jääkiteitä",
+          "snow_grains": "Lumijyväsiä",
+          "graupel": "Lumirakeita",
+          "freezing_drizzle": "Jäätävää tihkua",
+          "freezing_rain": "Jäätävää sadetta"
+        }
+      },
+      "rain_intensity": {
+        "name": "Sateen voimakkuus"
+      },
+      "visibility": {
+        "name": "Näkyvyys"
+      },
+      "station_arrivals": {
+        "name": "Saapuvat"
+      },
+      "port_restriction": {
+        "name": "Liikennerajoitus",
+        "state": {
+          "none": "Ei rajoitusta",
+          "restricted": "Rajoitus voimassa"
+        }
+      },
+      "port_departures": {
+        "name": "Lähtevät"
+      },
+      "port_arrivals": {
+        "name": "Saapuvat"
+      }
+    },
+    "binary_sensor": {
+      "port_suspension": {
+        "name": "Keskeytys",
+        "state_attributes": {
+          "reason": {
+            "state": {
+              "bad_weather": "Huono sää",
+              "crew_change": "Miehistönvaihto"
+            }
+          }
+        }
+      }
+    }
+  }
+}
