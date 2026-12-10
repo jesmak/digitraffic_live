@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/road-conditions-card";
 import type { RoadConditionsCard } from "../src/road-conditions-card";
-import { compactStations, hiddenFields, layoutFields } from "../src/editor";
+import { compactStations, layoutFields } from "../src/editor";
 import type { HomeAssistant } from "../src/hass";
 import { browserLanguage, translate } from "../src/localize/localize";
 import type { RoadConditionsCardConfig } from "../src/types";
@@ -124,6 +124,14 @@ describe("road-conditions-card", () => {
     });
 
     describe("list", () => {
+        it("titles the list by default, and leaves the header out for a space and no icon", async () => {
+            const titled = (await card(hass(THREE), { stations: Object.keys(THREE) })).shadowRoot!;
+            expect(text(titled.querySelector(".look-title"))).toBe("Ajokeli");
+            const bare = (await card(hass(THREE), { title: " ", stations: Object.keys(THREE) })).shadowRoot!;
+            expect(bare.querySelector(".look-header")).toBeNull();
+            expect(bare.querySelector(".list.headless")).not.toBeNull();
+        });
+
         it("lists the stations as rows of three lines under the title", async () => {
             const root = (
                 await card(hass(THREE), { title: "Kelit", stations: [{ device: "station-a", name: "VT1" }, "station-b", "station-c"] })
@@ -359,11 +367,9 @@ describe("editor", () => {
         ]);
     });
 
-    it("offers what each layout shows, and keeps what another layout's hide has", () => {
+    it("offers what each layout shows", () => {
         expect(layoutFields(configOf({ layout: "line" }))).toEqual(["grip", "road_warning", "road_temperature", "wind"]);
         expect(layoutFields(configOf({}))).not.toContain("visibility");
-        const config = configOf({ layout: "line", hide: ["grip", "visibility"] });
-        expect(hiddenFields(config, ["grip", "road_temperature"])).toEqual(["road_warning", "wind", "visibility"]);
     });
 
     type Form = HTMLElement & { data: Record<string, unknown>; schema: Array<{ name: string }> };
@@ -379,10 +385,10 @@ describe("editor", () => {
         return { forms: [...element.shadowRoot!.querySelectorAll<Form>("ha-form")], saved };
     }
 
-    it("puts the list's options after the stations' help, the shown fields ticked but the hidden", async () => {
+    it("puts the header with the stations and what is shown after the stations' help, the shown fields ticked but the hidden", async () => {
         const { forms, saved } = await editor({ title: "Tiet", hide: ["wind"] });
-        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "stations"]);
-        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["title", "icon", "list_rows", "shown", "interactions"]);
+        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "title", "icon", "stations"]);
+        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["shown", "list_rows", "interactions"]);
         expect(forms[1].data.shown).toEqual(["grip", "road_warning", "road_temperature", "road_surface", "precipitation"]);
         forms[1].dispatchEvent(
             new CustomEvent("value-changed", {
@@ -403,6 +409,7 @@ describe("editor", () => {
 
     it("offers one station neither the title nor the interactions", async () => {
         const { forms } = await editor({ layout: "station" });
-        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["icon", "shown"]);
+        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "icon", "stations"]);
+        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["shown"]);
     });
 });

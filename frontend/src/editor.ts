@@ -1,13 +1,23 @@
 /**
- * The card's visual editor: the layout and the stations with the names the card gives them, then the list's title, the
- * icon, the list's greatest height, which a card held to a height in a sections view has no use for, what the layout
- * shows, and the rows' tap, hold and double tap. The rows, height and scrollbar are set in YAML only.
+ * The card's visual editor: the layout, the list's title, the icon and the stations with the names the card gives them,
+ * then what the layout shows, the list's greatest height, which a card held to a height in a sections view has no use
+ * for, and the rows' tap, hold and double tap. The rows, height and scrollbar are set in YAML only.
  */
-import { LitElement, css, html, nothing } from "lit";
-import type { CSSResultGroup, TemplateResult } from "lit";
+import { LitElement, html, nothing } from "lit";
+import type { TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import { DEFAULT_LIST_ROWS, FIELDS, LAYOUTS, PLATFORM } from "./const";
+import {
+    editorHelperStyle,
+    helperOf,
+    hiddenOf,
+    interactionsSection,
+    layoutField,
+    listRowsField,
+    shownField,
+    shownOf,
+} from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { heightStyle } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
@@ -20,13 +30,13 @@ interface SchemaEntry {
 
 const DEFAULTS: Record<string, unknown> = { layout: "list" };
 
-function schema(text: (key: string) => string) {
+/** The fields before the stations' helper: the layout, the list's title, the icon and the stations. */
+function schema(config: RoadConditionsCardConfig, text: (key: string) => string) {
+    const list = (config.layout ?? "list") === "list";
     return [
-        {
-            name: "layout",
-            required: true,
-            selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } },
-        },
+        layoutField(LAYOUTS, text),
+        ...(list ? [{ name: "title", selector: { text: {} } }] : []),
+        { name: "icon", selector: { icon: {} } },
         {
             name: "stations",
             required: true,
@@ -73,48 +83,14 @@ export function layoutFields(config: RoadConditionsCardConfig): readonly Field[]
     return LAYOUT_FIELDS[config.layout ?? "list"] ?? FIELDS;
 }
 
-/**
- * The fields the editor ticks become the ones the configuration hides: those of the layout left unticked, and those
- * of other layouts as they were, so switching the layout back finds them hidden still.
- */
-export function hiddenFields(config: RoadConditionsCardConfig, shown: readonly string[]): Field[] {
-    const offered = layoutFields(config);
-    return FIELDS.filter((field) => (offered.includes(field) ? !shown.includes(field) : (config.hide ?? []).includes(field)));
-}
-
-/** The fields after the stations' helper: the list's title, the icon, the list's height, what is shown and the rows' actions. */
+/** The fields after the stations' helper: what is shown, the list's height and the rows' actions. */
 function rest(config: RoadConditionsCardConfig, text: (key: string) => string) {
     const list = (config.layout ?? "list") === "list";
-    const held = heightStyle(config, "grid") !== "";
     return [
-        ...(list ? [{ name: "title", selector: { text: {} } }] : []),
-        { name: "icon", selector: { icon: {} } },
-        ...(list && !held ? [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }] : []),
-        {
-            name: "shown",
-            selector: {
-                select: {
-                    multiple: true,
-                    mode: "list",
-                    options: layoutFields(config).map((value) => ({ value, label: text(`labels.${value}`) })),
-                },
-            },
-        },
+        shownField(layoutFields(config), (field) => text(`labels.${field}`)),
+        ...(list ? listRowsField(heightStyle(config, "grid") !== "") : []),
         // Only the list's rows take a tap: one station's tiles open their own sensors, and the line opens its popup.
-        ...(list
-            ? [
-                  {
-                      type: "expandable",
-                      name: "interactions",
-                      flatten: true,
-                      schema: [
-                          { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
-                          { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
-                          { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } },
-                      ],
-                  },
-              ]
-            : []),
+        ...(list ? [interactionsSection()] : []),
     ];
 }
 
@@ -141,45 +117,30 @@ export class RoadConditionsCardEditor extends LitElement {
             <ha-form
                 .hass=${this.hass}
                 .data=${{ ...data, stations: stationsOf(this.config.stations) }}
-                .schema=${schema((key) => this.text(key))}
+                .schema=${schema(this.config, (key) => this.text(key))}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry: SchemaEntry) => (entry.name === "stations" ? undefined : this.helper(entry.name))}
                 @value-changed=${(event: CustomEvent<{ value: RoadConditionsCardConfig }>) => this.changed(event.detail.value)}
             ></ha-form>
             <!-- Home Assistant's list of objects shows no helper text, so the stations' one is drawn here, between the list and
                  the fields after it, which are a form of their own so it can sit there. -->
-            <p class="helper">${this.text("editor.stations_helper")}</p>
+            <p class="editor-helper">${this.text("editor.stations_helper")}</p>
             <ha-form
-                class="rest"
                 .hass=${this.hass}
-                .data=${{ ...data, shown: layoutFields(this.config).filter((field) => !(this.config.hide ?? []).includes(field)) }}
+                .data=${{ ...data, shown: shownOf(layoutFields(this.config), this.config.hide) }}
                 .schema=${rest(this.config, (key) => this.text(key))}
                 .computeLabel=${(entry: SchemaEntry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry: SchemaEntry) => this.helper(entry.name)}
                 @value-changed=${(event: CustomEvent<{ value: RoadConditionsCardConfig & { shown?: string[] } }>) => {
                     const { shown, ...value } = event.detail.value;
-                    this.changed({ ...this.config, ...value, hide: hiddenFields(this.config, shown ?? []) });
+                    const hide = hiddenOf(FIELDS, layoutFields(this.config), shown ?? [], this.config.hide) as Field[];
+                    this.changed({ ...this.config, ...value, hide });
                 }}
             ></ha-form>
         `;
     }
 
-    static get styles(): CSSResultGroup {
-        return css`
-            .helper {
-                margin: 8px 0 0;
-                padding: 0 16px;
-                font-size: 12px;
-                line-height: 1.4;
-                color: var(--secondary-text-color);
-            }
-
-            /* As far from the paragraph as ha-form keeps its own fields apart. */
-            ha-form.rest {
-                display: block;
-                margin-top: 24px;
-            }
-        `;
-    }
+    static styles = editorHelperStyle;
 
     /** The configuration with the defaults filled in after its own keys, so an option set later goes to its end. */
     private data(config: RoadConditionsCardConfig): RoadConditionsCardConfig {
@@ -220,9 +181,7 @@ export class RoadConditionsCardEditor extends LitElement {
 
     /** The fields' helpers, for the fields that have one. */
     private helper(name: string): string | undefined {
-        const key = `editor.${name}_helper`;
-        const helper = translate(this.language(), key);
-        return helper === key ? undefined : helper;
+        return helperOf((key) => this.text(key), name);
     }
 
     private language(): string {

@@ -736,6 +736,59 @@ var PRECIPITATION_ICONS = {
   heavy_snow: ["wi:snow", "heavy_snow_or_sleet"]
 };
 
+// src/editor-parts.ts
+function helperOf(text, name) {
+  const key = `editor.${name}_helper`;
+  const helper = text(key);
+  return helper === key ? void 0 : helper;
+}
+function dropdown(name, values, text) {
+  return {
+    name,
+    required: true,
+    selector: { select: { mode: "dropdown", options: values.map((value) => ({ value, label: text(`editor.${name}_${value}`) })) } }
+  };
+}
+function layoutField(layouts, text) {
+  return dropdown("layout", layouts, text);
+}
+function listRowsField(held) {
+  return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
+}
+function interactionsSection() {
+  return {
+    type: "expandable",
+    name: "interactions",
+    flatten: true,
+    schema: [
+      { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
+      { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
+      { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
+    ]
+  };
+}
+function shownField(offered, label) {
+  return {
+    name: "shown",
+    selector: { select: { multiple: true, mode: "list", options: offered.map((value) => ({ value, label: label(value) })) } }
+  };
+}
+function shownOf(offered, hidden) {
+  return offered.filter((part) => !(hidden ?? []).includes(part));
+}
+function hiddenOf(all, offered, shown, hidden) {
+  return all.filter((part) => offered.includes(part) ? !shown.includes(part) : (hidden ?? []).includes(part));
+}
+var editorHelperStyle = /* @__PURE__ */ (() => i`
+    .editor-helper {
+        margin: 8px 0 24px;
+        padding: 0 16px;
+        font-size: 12px;
+        line-height: 1.4;
+        color: var(--secondary-text-color);
+    }
+`)();
+
 // src/list-size.ts
 var ROW_PX = 56;
 var ROW_GAP_PX = 8;
@@ -804,6 +857,7 @@ var en_default = {
   common: {
     name: "Road conditions",
     description: "Grip, temperatures, road surface, wind, rain and visibility from road weather stations",
+    title: "Road conditions",
     invalid_configuration: "Invalid configuration. Add at least one road weather station.",
     removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
     invalid_option: "Invalid option. layout must be list, station or line, title and icon text, hide_scrollbar true or false, and hide a list of grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation and visibility.",
@@ -860,7 +914,7 @@ var en_default = {
     layout_station: "One station",
     layout_line: "Line",
     title: "Title",
-    title_helper: "A space leaves the title out. With no title and no icon the header is hidden altogether.",
+    title_helper: "Left empty, the title shown is Road conditions. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
     icon: "Icon",
     stations: "Stations",
     stations_helper: "Road weather stations of Digitraffic Live. The One station layout shows a single station. The Line layout takes several stations and shows the one with the least grip.",
@@ -868,8 +922,8 @@ var en_default = {
     name: "Name",
     name_helper: "Replaces the station's own name",
     list_rows: "Greatest height of the list, in rows",
-    list_rows_helper: "The rows are those of a sections view. Meant for a card whose height adjusts by itself. With this you can limit how tall the card gets.",
-    shown: "Shown data",
+    list_rows_helper: "Rows mean the rows of a sections view. A list longer than this scrolls.",
+    shown: "Details shown",
     interactions: "Interactions",
     tap_action: "Tap",
     hold_action: "Hold",
@@ -882,6 +936,7 @@ var fi_default = {
   common: {
     name: "Keli",
     description: "Ties\xE4\xE4asemien pito, l\xE4mp\xF6tilat, tienpinta, tuuli, sade ja n\xE4kyvyys",
+    title: "Ajokeli",
     invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi ties\xE4\xE4asema.",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. Lis\xE4tietoja README:n p\xE4ivitysosiosta.",
     invalid_option: "Virheellinen asetus. layoutin on oltava list, station tai line, titlen ja iconin teksti\xE4, hide_scrollbarin true tai false, ja hiden lista, jossa voi olla grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation ja visibility.",
@@ -938,7 +993,7 @@ var fi_default = {
     layout_station: "Yksi asema",
     layout_line: "Rivi",
     title: "Otsikko",
-    title_helper: "V\xE4lily\xF6nti j\xE4tt\xE4\xE4 otsikon pois. Ilman otsikkoa ja kuvaketta otsikkorivi piilotetaan kokonaan.",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n Ajokeli. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta koko otsikkorivi piilotetaan.",
     icon: "Kuvake",
     stations: "Asemat",
     stations_helper: "Digitraffic Liven ties\xE4\xE4asemat. Yksi asema -asettelu n\xE4ytt\xE4\xE4 yhden aseman. Riviasettelu sallii monta asemaa ja n\xE4ytt\xE4\xE4 sen, jolla on heikoin pito.",
@@ -946,7 +1001,7 @@ var fi_default = {
     name: "Nimi",
     name_helper: "Korvaa aseman oman nimen",
     list_rows: "Listan suurin korkeus rivein\xE4",
-    list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivik\xE4sitett\xE4. Tarkoitettu k\xE4ytett\xE4v\xE4ksi, kun kortin korkeus s\xE4\xE4tyy automaattisesti. T\xE4ll\xE4 asetuksella voit rajoittaa kortin enimm\xE4iskorkeutta.",
+    list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4. T\xE4t\xE4 pidempi lista vierii.",
     shown: "N\xE4ytett\xE4v\xE4t tiedot",
     interactions: "Toiminnot",
     tap_action: "Napautus",
@@ -1064,13 +1119,12 @@ function leastGrip(conditions) {
 
 // src/editor.ts
 var DEFAULTS = { layout: "list" };
-function schema(text) {
+function schema(config, text) {
+  const list = (config.layout ?? "list") === "list";
   return [
-    {
-      name: "layout",
-      required: true,
-      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
-    },
+    layoutField(LAYOUTS, text),
+    ...list ? [{ name: "title", selector: { text: {} } }] : [],
+    { name: "icon", selector: { icon: {} } },
     {
       name: "stations",
       required: true,
@@ -1113,40 +1167,13 @@ var LAYOUT_FIELDS = {
 function layoutFields(config) {
   return LAYOUT_FIELDS[config.layout ?? "list"] ?? FIELDS;
 }
-function hiddenFields(config, shown) {
-  const offered = layoutFields(config);
-  return FIELDS.filter((field) => offered.includes(field) ? !shown.includes(field) : (config.hide ?? []).includes(field));
-}
 function rest(config, text) {
   const list = (config.layout ?? "list") === "list";
-  const held = heightStyle(config, "grid") !== "";
   return [
-    ...list ? [{ name: "title", selector: { text: {} } }] : [],
-    { name: "icon", selector: { icon: {} } },
-    ...list && !held ? [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }] : [],
-    {
-      name: "shown",
-      selector: {
-        select: {
-          multiple: true,
-          mode: "list",
-          options: layoutFields(config).map((value) => ({ value, label: text(`labels.${value}`) }))
-        }
-      }
-    },
+    shownField(layoutFields(config), (field) => text(`labels.${field}`)),
+    ...list ? listRowsField(heightStyle(config, "grid") !== "") : [],
     // Only the list's rows take a tap: one station's tiles open their own sensors, and the line opens its popup.
-    ...list ? [
-      {
-        type: "expandable",
-        name: "interactions",
-        flatten: true,
-        schema: [
-          { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
-          { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
-          { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
-        ]
-      }
-    ] : []
+    ...list ? [interactionsSection()] : []
   ];
 }
 function compactStations(stations) {
@@ -1169,42 +1196,26 @@ var RoadConditionsCardEditor = class extends i4 {
             <ha-form
                 .hass=${this.hass}
                 .data=${{ ...data, stations: stationsOf(this.config.stations) }}
-                .schema=${schema((key) => this.text(key))}
+                .schema=${schema(this.config, (key) => this.text(key))}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => entry.name === "stations" ? void 0 : this.helper(entry.name)}
                 @value-changed=${(event) => this.changed(event.detail.value)}
             ></ha-form>
             <!-- Home Assistant's list of objects shows no helper text, so the stations' one is drawn here, between the list and
                  the fields after it, which are a form of their own so it can sit there. -->
-            <p class="helper">${this.text("editor.stations_helper")}</p>
+            <p class="editor-helper">${this.text("editor.stations_helper")}</p>
             <ha-form
-                class="rest"
                 .hass=${this.hass}
-                .data=${{ ...data, shown: layoutFields(this.config).filter((field) => !(this.config.hide ?? []).includes(field)) }}
+                .data=${{ ...data, shown: shownOf(layoutFields(this.config), this.config.hide) }}
                 .schema=${rest(this.config, (key) => this.text(key))}
                 .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
                 .computeHelper=${(entry) => this.helper(entry.name)}
                 @value-changed=${(event) => {
       const { shown, ...value } = event.detail.value;
-      this.changed({ ...this.config, ...value, hide: hiddenFields(this.config, shown ?? []) });
+      const hide = hiddenOf(FIELDS, layoutFields(this.config), shown ?? [], this.config.hide);
+      this.changed({ ...this.config, ...value, hide });
     }}
             ></ha-form>
-        `;
-  }
-  static get styles() {
-    return i`
-            .helper {
-                margin: 8px 0 0;
-                padding: 0 16px;
-                font-size: 12px;
-                line-height: 1.4;
-                color: var(--secondary-text-color);
-            }
-
-            /* As far from the paragraph as ha-form keeps its own fields apart. */
-            ha-form.rest {
-                display: block;
-                margin-top: 24px;
-            }
         `;
   }
   /** The configuration with the defaults filled in after its own keys, so an option set later goes to its end. */
@@ -1241,14 +1252,13 @@ var RoadConditionsCardEditor = class extends i4 {
   }
   /** The fields' helpers, for the fields that have one. */
   helper(name) {
-    const key = `editor.${name}_helper`;
-    const helper = translate(this.language(), key);
-    return helper === key ? void 0 : helper;
+    return helperOf((key) => this.text(key), name);
   }
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
   }
 };
+RoadConditionsCardEditor.styles = editorHelperStyle;
 __decorateClass([
   n4({ attribute: false })
 ], RoadConditionsCardEditor.prototype, "hass", 2);
@@ -2632,9 +2642,9 @@ var RoadConditionsCard = class extends i4 {
     return station.values.find((value) => value.key === key);
   }
   // ---- The list ----
-  /** The card's title, or none for a title of only spaces. */
+  /** The card's title, the default one when it has none, or none for a title of only spaces. */
   titleText() {
-    return (this.config?.title ?? "").trim();
+    return (this.config?.title ?? this.text("common.title")).trim();
   }
   list(stations) {
     const config = this.config;
