@@ -160,10 +160,12 @@ async def test_filters_skip_icebreakers() -> None:
     register = VesselRegister()
     await register.ensure(FakeClient(vessels=VESSELS), [111, 222])
     positions = await fetch_ship_positions(FakeClient(), config(), now_ms())
-    filtered = config(include_moored=False, ship_types=frozenset({"tanker"}))
     texts = load_texts("en")
 
-    assert build_ship_features(positions, register, set(), filtered, texts) == []
+    def kinds(filtered: ShipFeedConfig, icebreakers: set[int]) -> list[str]:
+        return [feature["properties"]["kind"] for feature in build_ship_features(positions, register, icebreakers, filtered, texts)]
 
-    features = build_ship_features(positions, register, {222}, filtered, texts)
-    assert [feature["properties"]["kind"] for feature in features] == ["ship.icebreaker"]
+    # Each filter alone drops the moored cargo ship 222, unless it is an icebreaker.
+    for filtered in (config(include_moored=False), config(ship_types=frozenset({"pilot"}))):
+        assert kinds(filtered, set()) == ["ship.pilot"]
+        assert kinds(filtered, {222}) == ["ship.pilot", "ship.icebreaker"]
