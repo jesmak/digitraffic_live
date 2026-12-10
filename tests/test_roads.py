@@ -312,6 +312,45 @@ async def test_a_station_feed_is_down_when_no_station_answers() -> None:
         await fetch_sensor_values(FakeRoadClient(), ["5007"])
 
 
+class FakeBulkClient:
+    """Answers only the whole country's station and camera data, with one station besides the 26 asked for."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def answer(self, field: str, value: object) -> dict[str, Any]:
+        self.calls += 1
+        return {"stations": [{"id": number, field: [value]} for number in range(1, 28)]}
+
+    async def weather_stations_data(self) -> dict[str, Any]:
+        return self.answer("sensorValues", {"name": "ILMA", "value": 1.5})
+
+    async def weathercam_stations_data(self) -> dict[str, Any]:
+        return self.answer("presets", {"id": "P1", "measuredTime": "2026-12-10T10:00:00Z"})
+
+
+async def test_many_stations_are_read_from_the_whole_country_in_one_request() -> None:
+    client = FakeBulkClient()
+    wanted = [str(number) for number in range(1, 27)]
+
+    values = await fetch_sensor_values(client, wanted)
+
+    assert client.calls == 1
+    assert sorted(values, key=int) == wanted, "the station not asked for is left out"
+    assert values["26"] == [{"name": "ILMA", "value": 1.5}]
+
+
+async def test_many_cameras_are_read_from_the_whole_country_in_one_request() -> None:
+    client = FakeBulkClient()
+    wanted = [str(number) for number in range(1, 27)]
+
+    times = await fetch_picture_times(client, wanted)
+
+    assert client.calls == 1
+    assert sorted(times, key=int) == wanted, "the camera not asked for is left out"
+    assert times["26"] == {"P1": "2026-12-10T10:00:00Z"}
+
+
 async def test_weather_station_features() -> None:
     client = FakeRoadClient()
     stations = stations_in_area(fixture("weather_stations"), area())
