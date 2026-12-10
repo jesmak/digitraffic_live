@@ -417,9 +417,9 @@ export class RoadConditionsCard extends LitElement {
 
     // ---- The list ----
 
-    /** The card's title, or none for a title of only spaces. */
+    /** The card's title, the default one when it has none, or none for a title of only spaces. */
     private titleText(): string {
-        return (this.config?.title ?? "").trim();
+        return (this.config?.title ?? this.text("common.title")).trim();
     }
 
     private list(stations: Station[]): TemplateResult {
