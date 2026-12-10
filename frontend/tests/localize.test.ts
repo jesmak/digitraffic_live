@@ -38,7 +38,7 @@ describe("languages", () => {
         expect(keys(language("en")).filter((key) => !finnish.has(key))).toEqual([]);
     });
 
-    it("fall back to English for a text a language lacks, and to the key for one nobody has", () => {
+    it("fall back to English for an unknown language, and to the key for a text nobody has", () => {
         expect(translate("fi", "common.name")).toBe("Keli");
         expect(translate("xx", "common.name")).toBe(translate("en", "common.name"));
         expect(translate("fi-FI", "common.name")).toBe("Keli");

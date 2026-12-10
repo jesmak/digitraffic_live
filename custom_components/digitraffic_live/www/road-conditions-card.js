@@ -1,4 +1,4 @@
-/*! road-conditions-card 1.6.0 | MIT License | Includes Weather Icons by Erik Flowers, SIL OFL 1.1, see https://github.com/jesmak/digitraffic_live/blob/main/LICENSE-weather-icons */
+/*! road-conditions-card 1.7.0 | MIT License | Includes Weather Icons by Erik Flowers, SIL OFL 1.1, see https://github.com/jesmak/digitraffic_live/blob/main/LICENSE-weather-icons */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -596,9 +596,76 @@ function r5(r6) {
   return n4({ ...r6, state: true, attribute: false });
 }
 
+// src/actions.ts
+var HOLD_MS = 500;
+var DOUBLE_TAP_MS = 250;
+function hasAction(action) {
+  return action !== void 0 && action.action !== "none";
+}
+function isTappable(config) {
+  return config.tap_action === void 0 || hasAction(config.tap_action);
+}
+var GestureDetector = class {
+  constructor(config, fire) {
+    this.config = config;
+    this.fire = fire;
+    this.held = false;
+  }
+  pointerDown(event) {
+    this.held = false;
+    clearTimeout(this.holdTimer);
+    if (event.button === 0 && hasAction(this.config()?.hold_action)) {
+      this.holdTimer = setTimeout(() => {
+        this.held = true;
+        this.fire("hold");
+      }, HOLD_MS);
+    }
+  }
+  pointerUp() {
+    clearTimeout(this.holdTimer);
+  }
+  click() {
+    if (this.held) {
+      this.held = false;
+      return;
+    }
+    if (!hasAction(this.config()?.double_tap_action)) {
+      this.fire("tap");
+      return;
+    }
+    if (this.tapTimer !== void 0) {
+      clearTimeout(this.tapTimer);
+      this.tapTimer = void 0;
+      this.fire("double_tap");
+      return;
+    }
+    this.tapTimer = setTimeout(() => {
+      this.tapTimer = void 0;
+      this.fire("tap");
+    }, DOUBLE_TAP_MS);
+  }
+  dispose() {
+    clearTimeout(this.holdTimer);
+    clearTimeout(this.tapTimer);
+    this.tapTimer = void 0;
+  }
+};
+
 // src/const.ts
-var CARD_VERSION = "1.6.0";
-var DEFAULT_SCROLL_INDICATOR = "both";
+var CARD_VERSION = "1.7.0";
+var LAYOUTS = ["list", "station", "line"];
+var FIELDS = [
+  "grip",
+  "road_warning",
+  "road_temperature",
+  "air_temperature",
+  "road_surface",
+  "wind",
+  "precipitation",
+  "visibility"
+];
+var DEFAULT_LIST_ROWS = 5;
+var LIST_MIN_ROWS = 3;
 var PLATFORM = "digitraffic_live";
 var SENSORS = [
   "road_temperature",
@@ -629,7 +696,9 @@ var ICONS = {
   road_surface: "mdi:layers-outline",
   wind: "wi:strong-wind",
   visibility: "wi:fog",
-  road_warning: "mdi:alert-outline"
+  road_warning: "mdi:alert-outline",
+  station: "mdi:road-variant",
+  gusts: "mdi:windsock"
 };
 var PRECIPITATION_TYPE_ICONS = {
   none: "wi:cloud",
@@ -667,37 +736,530 @@ var PRECIPITATION_ICONS = {
   heavy_snow: ["wi:snow", "heavy_snow_or_sleet"]
 };
 
-// src/fade.ts
-var SCROLL_INDICATORS = ["both", "fade", "scrollbar"];
-function validScrollIndicator(config) {
-  return config.scroll_indicator === void 0 || config.scroll_indicator === null || SCROLL_INDICATORS.includes(config.scroll_indicator);
+// src/list-size.ts
+var ROW_PX = 56;
+var ROW_GAP_PX = 8;
+var DEFAULT_LIST_ROWS2 = 4;
+var REMOVED_OPTIONS = ["height_mode", "max_height", "row_step", "scroll_indicator"];
+function removedOptions(config) {
+  return REMOVED_OPTIONS.filter((name) => name in config);
 }
-function scrollIndicator(config, fallback) {
-  return config.scroll_indicator ?? fallback;
+function rowsHeight(rows) {
+  return rows * (ROW_PX + ROW_GAP_PX) - ROW_GAP_PX;
 }
-function scrollIndicatorSchema(text) {
+function rowsOf(height) {
+  return Math.max(1, Math.ceil((height + ROW_GAP_PX) / (ROW_PX + ROW_GAP_PX)));
+}
+function validRows(config, minRows) {
+  const rows = config.rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= minRows;
+}
+function validHeight(config, minRows) {
+  const height = config.height;
+  return height === void 0 || height === null || typeof height === "number" && height >= rowsHeight(minRows);
+}
+function validListRows(config) {
+  const rows = config.list_rows;
+  return rows === void 0 || rows === null || Number.isInteger(rows) && rows >= 1;
+}
+function layoutRows(config) {
+  return config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
+}
+function wholeRows(height) {
+  return rowsHeight(rowsOf(height));
+}
+function listHeight(config) {
+  return (config.list_rows ?? DEFAULT_LIST_ROWS2) * (ROW_PX + ROW_GAP_PX);
+}
+function ownHeight(config) {
+  if (typeof config.rows === "number") {
+    return rowsHeight(config.rows);
+  }
+  return typeof config.height === "number" ? config.height : void 0;
+}
+function gridRows(config) {
+  const height = ownHeight(config);
+  return height === void 0 ? void 0 : rowsOf(height);
+}
+function heightStyle(config, layout) {
+  if (layout === "grid" && typeof layoutRows(config) === "number") {
+    return "height: 100%";
+  }
+  const height = ownHeight(config);
+  return height === void 0 ? "" : `height: ${height}px`;
+}
+function cardSize(config, rest2 = 2) {
+  const set = layoutRows(config);
+  const held = typeof set === "number" ? rowsHeight(set) : ownHeight(config);
+  return Math.ceil((held ?? wholeRows(listHeight(config) + rest2 * (ROW_PX + ROW_GAP_PX))) / 50);
+}
+function filledHeights(rest2, list, most) {
+  const content = rest2 + Math.min(list, most);
+  const card = wholeRows(content - 0.01);
+  return list > most ? { card, list: most + card - content } : { card };
+}
+
+// src/localize/languages/en.json
+var en_default = {
+  common: {
+    name: "Road conditions",
+    description: "Grip, temperatures, road surface, wind, rain and visibility from road weather stations",
+    invalid_configuration: "Invalid configuration. Add at least one road weather station.",
+    removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
+    invalid_option: "Invalid option. layout must be list, station or line, title and icon text, hide_scrollbar true or false, and hide a list of grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation and visibility.",
+    invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
+    invalid_height: "Invalid height. It must be a number of pixels, at least {min}.",
+    invalid_list_rows: "Invalid list_rows. It must be a whole number of at least 1.",
+    station_without_device: "Invalid configuration. Every station needs its device.",
+    one_station: "The One station layout shows one station. Remove the extra stations, or choose the List layout.",
+    no_station: "No sensors found for this station",
+    no_readings: "No readings from this station right now"
+  },
+  labels: {
+    grip: "Grip",
+    road_temperature: "Road temperature",
+    air_temperature: "Air temperature",
+    road_surface: "Road surface",
+    wind: "Wind",
+    gusts: "Gusts",
+    precipitation: "Precipitation",
+    visibility: "Visibility",
+    road_warning: "Road weather warning"
+  },
+  tiles: {
+    road: "Road",
+    air: "Air"
+  },
+  line: {
+    warnings_one: "A road weather warning at 1 station",
+    warnings_other: "A road weather warning at {count} stations"
+  },
+  precipitation: {
+    none: "No rain",
+    very_light: "Light",
+    drizzle: "Drizzle",
+    rain: "Rain",
+    snow: "Snow",
+    wet_sleet: "Wet sleet",
+    sleet: "Sleet",
+    hail: "Hail",
+    ice_crystals: "Ice crystals",
+    snow_grains: "Snow grains",
+    graupel: "Graupel",
+    freezing_drizzle: "Freezing drizzle",
+    freezing_rain: "Freezing rain",
+    snow_or_sleet: "Snow/sleet",
+    heavy_rain: "Heavy rain",
+    heavy_snow: "Heavy snow",
+    heavy_sleet: "Heavy sleet",
+    heavy_snow_or_sleet: "Heavy snow/sleet"
+  },
+  editor: {
+    layout: "Layout",
+    layout_list: "List",
+    layout_station: "One station",
+    layout_line: "Line",
+    title: "Title",
+    title_helper: "A space leaves the title out. With no title and no icon the header is hidden altogether.",
+    icon: "Icon",
+    stations: "Stations",
+    stations_helper: "Road weather stations of Digitraffic Live. The One station layout shows a single station. The Line layout takes several stations and shows the one with the least grip.",
+    device: "Road weather station",
+    name: "Name",
+    name_helper: "Replaces the station's own name",
+    list_rows: "Greatest height of the list, in rows",
+    list_rows_helper: "The rows are those of a sections view. Meant for a card whose height adjusts by itself. With this you can limit how tall the card gets.",
+    shown: "Shown data",
+    interactions: "Interactions",
+    tap_action: "Tap",
+    hold_action: "Hold",
+    double_tap_action: "Double tap"
+  }
+};
+
+// src/localize/languages/fi.json
+var fi_default = {
+  common: {
+    name: "Keli",
+    description: "Ties\xE4\xE4asemien pito, l\xE4mp\xF6tilat, tienpinta, tuuli, sade ja n\xE4kyvyys",
+    invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi ties\xE4\xE4asema.",
+    removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. Lis\xE4tietoja README:n p\xE4ivitysosiosta.",
+    invalid_option: "Virheellinen asetus. layoutin on oltava list, station tai line, titlen ja iconin teksti\xE4, hide_scrollbarin true tai false, ja hiden lista, jossa voi olla grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation ja visibility.",
+    invalid_rows: "Virheellinen rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
+    invalid_height: "Virheellinen height. Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}.",
+    invalid_list_rows: "Virheellinen list_rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n 1.",
+    station_without_device: "Virheellinen konfiguraatio. Jokaiselle asemalle tarvitaan laite (device).",
+    one_station: "Yhden aseman asettelu n\xE4ytt\xE4\xE4 yhden aseman. Poista ylim\xE4\xE4r\xE4iset asemat tai valitse lista-asettelu.",
+    no_station: "Asemalta ei l\xF6ytynyt sensoreita",
+    no_readings: "Asemalta ei juuri nyt saada lukemia"
+  },
+  labels: {
+    grip: "Pito",
+    road_temperature: "Tien l\xE4mp\xF6tila",
+    air_temperature: "Ilman l\xE4mp\xF6tila",
+    road_surface: "Tienpinta",
+    wind: "Tuuli",
+    gusts: "Puuskat",
+    precipitation: "Sade",
+    visibility: "N\xE4kyvyys",
+    road_warning: "Ties\xE4\xE4varoitus"
+  },
+  tiles: {
+    road: "Tie",
+    air: "Ilma"
+  },
+  line: {
+    warnings_one: "Ties\xE4\xE4varoitus 1 asemalla",
+    warnings_other: "Ties\xE4\xE4varoitus {count} asemalla"
+  },
+  precipitation: {
+    none: "Pouta",
+    very_light: "Heikko sade",
+    drizzle: "Tihku",
+    rain: "Sade",
+    snow: "Lumi",
+    wet_sleet: "M\xE4rk\xE4 r\xE4nt\xE4",
+    sleet: "R\xE4nt\xE4",
+    hail: "Rakeita",
+    ice_crystals: "J\xE4\xE4kiteit\xE4",
+    snow_grains: "Lumijyv\xE4si\xE4",
+    graupel: "Lumirakeita",
+    freezing_drizzle: "J\xE4\xE4t\xE4v\xE4 tihku",
+    freezing_rain: "J\xE4\xE4t\xE4v\xE4 sade",
+    snow_or_sleet: "Lumi/r\xE4nt\xE4",
+    heavy_rain: "Runsas sade",
+    heavy_snow: "Runsas lumisade",
+    heavy_sleet: "Runsas r\xE4nt\xE4",
+    heavy_snow_or_sleet: "Runsas lumi/r\xE4nt\xE4"
+  },
+  editor: {
+    layout: "Asettelu",
+    layout_list: "Lista",
+    layout_station: "Yksi asema",
+    layout_line: "Rivi",
+    title: "Otsikko",
+    title_helper: "V\xE4lily\xF6nti j\xE4tt\xE4\xE4 otsikon pois. Ilman otsikkoa ja kuvaketta otsikkorivi piilotetaan kokonaan.",
+    icon: "Kuvake",
+    stations: "Asemat",
+    stations_helper: "Digitraffic Liven ties\xE4\xE4asemat. Yksi asema -asettelu n\xE4ytt\xE4\xE4 yhden aseman. Riviasettelu sallii monta asemaa ja n\xE4ytt\xE4\xE4 sen, jolla on heikoin pito.",
+    device: "Ties\xE4\xE4asema",
+    name: "Nimi",
+    name_helper: "Korvaa aseman oman nimen",
+    list_rows: "Listan suurin korkeus rivein\xE4",
+    list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivik\xE4sitett\xE4. Tarkoitettu k\xE4ytett\xE4v\xE4ksi, kun kortin korkeus s\xE4\xE4tyy automaattisesti. T\xE4ll\xE4 asetuksella voit rajoittaa kortin enimm\xE4iskorkeutta.",
+    shown: "N\xE4ytett\xE4v\xE4t tiedot",
+    interactions: "Toiminnot",
+    tap_action: "Napautus",
+    hold_action: "Pitk\xE4 painallus",
+    double_tap_action: "Kaksoisnapautus"
+  }
+};
+
+// src/localize/localize.ts
+var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_default };
+var LANGUAGES = Object.fromEntries(
+  Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
+);
+var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
+function translate(language, key) {
+  for (const code of languageCodes(language)) {
+    const text = read(LANGUAGES[code], key);
+    if (text !== void 0) {
+      return text;
+    }
+  }
+  return read(LANGUAGES.en, key) ?? key;
+}
+function languageCodes(language) {
+  const tag = (language ?? "en").trim().toLowerCase().replace(/_/g, "-");
+  const base = tag.split("-")[0];
+  return tag === base ? [base] : [tag, base];
+}
+function read(table, key) {
+  let value = table;
+  for (const part of key.split(".")) {
+    if (value === null || typeof value !== "object") {
+      return void 0;
+    }
+    value = value[part];
+  }
+  return typeof value === "string" ? value : void 0;
+}
+function browserLanguage() {
+  return document.documentElement.lang || navigator.language || "en";
+}
+
+// src/stations.ts
+function stationsOf(stations) {
+  return (Array.isArray(stations) ? stations : []).map((station) => typeof station === "string" ? { device: station } : station).filter((station) => !!station?.device);
+}
+function stationSensors(hass, device) {
+  const found = {};
+  for (const entry of Object.values(hass.entities ?? {})) {
+    const key = entry?.translation_key;
+    if (entry && entry.device_id === device && entry.platform === PLATFORM && key && SENSORS.includes(key)) {
+      found[key] = entry.entity_id;
+    }
+  }
+  return found;
+}
+function stationDevices(hass) {
+  const devices = Object.values(hass.entities ?? {}).filter((entry) => entry?.platform === PLATFORM && SENSORS.includes(entry.translation_key) && entry.device_id).map((entry) => entry?.device_id);
+  return [...new Set(devices)];
+}
+function stationName(hass, station) {
+  const device = hass.devices?.[station.device];
+  return station.name || device?.name_by_user || device?.name || station.device;
+}
+function reading(hass, entityId) {
+  const entity = entityId ? hass.states[entityId] : void 0;
+  return entity && entity.state !== "unknown" && entity.state !== "unavailable" ? entity : void 0;
+}
+function scale(condition) {
+  const position = GRIP_SCALE.indexOf(condition);
+  return GRIP_SCALE.map((part, index) => ({ condition: index <= position ? GRIP_SCALE[position] : part, lit: index <= position }));
+}
+function showGusts(speed, gusts) {
+  const speedFactor = WIND_UNITS[String(speed.attributes.unit_of_measurement)];
+  const gustsFactor = WIND_UNITS[String(gusts.attributes.unit_of_measurement)];
+  if (speedFactor === void 0 || gustsFactor === void 0) {
+    return Number(gusts.state) > Number(speed.state);
+  }
+  return Number(gusts.state) * gustsFactor - Number(speed.state) * speedFactor >= GUST_MARGIN;
+}
+function precipitation(type, code) {
+  const heavy = HEAVY.includes(code ?? "");
+  if (type && PRECIPITATION_TYPE_ICONS[type]) {
+    const icon2 = type === "rain" && code === "light" ? "wi:showers" : PRECIPITATION_TYPE_ICONS[type];
+    const text2 = heavy && HEAVY_TEXTS[type] || type;
+    return { icon: icon2, text: text2, notable: FREEZING.includes(type) || heavy && type !== "none" };
+  }
+  const [icon, text] = code && PRECIPITATION_ICONS[code] || ["wi:na", void 0];
+  return { icon, text, notable: heavy };
+}
+function windText(speed, gusts, unit) {
+  if (!gusts) {
+    return speed;
+  }
+  const ending = (text) => unit && text.endsWith(unit) ? /\s$/u.exec(text.slice(0, -unit.length))?.[0] : void 0;
+  const space = ending(speed);
+  if (unit && space && ending(gusts)) {
+    const number = (text) => text.slice(0, -unit.length - 1);
+    return `${number(speed)} (${number(gusts)})${space}${unit}`;
+  }
+  return `${speed} (${gusts})`;
+}
+function leastGrip(conditions) {
+  let least = -1;
+  let rank = GRIP_SCALE.length;
+  conditions.forEach((condition, index) => {
+    const at = GRIP_SCALE.indexOf(condition ?? "");
+    if (at !== -1 && at < rank) {
+      rank = at;
+      least = index;
+    }
+  });
+  return least;
+}
+
+// src/editor.ts
+var DEFAULTS = { layout: "list" };
+function schema(text) {
   return [
     {
-      name: "scroll_indicator",
+      name: "layout",
+      required: true,
+      selector: { select: { mode: "dropdown", options: LAYOUTS.map((value) => ({ value, label: text(`editor.layout_${value}`) })) } }
+    },
+    {
+      name: "stations",
+      required: true,
       selector: {
-        select: {
-          mode: "dropdown",
-          options: SCROLL_INDICATORS.map((value) => ({ value, label: text(`editor.scroll_indicator_${value}`) }))
+        object: {
+          multiple: true,
+          label_field: "device",
+          description_field: "name",
+          fields: {
+            device: {
+              label: text("editor.device"),
+              required: true,
+              // The device classes of a station's sensors, as a station has only those it reports. The integration's
+              // other devices have none of them: feeds no class, departures timestamps. A port's restriction is an enum,
+              // as a station's grip and surface are, so enums are left out. A station with nothing but enums,
+              // should there be one, is then written in YAML.
+              selector: {
+                device: {
+                  entity: {
+                    integration: PLATFORM,
+                    domain: "sensor",
+                    device_class: ["temperature", "wind_speed", "precipitation_intensity", "distance"]
+                  }
+                }
+              }
+            },
+            // A field inside the object selector takes its helper from here; ha-form's computeHelper doesn't reach it.
+            name: { label: text("editor.name"), description: text("editor.name_helper"), selector: { text: {} } }
+          }
         }
       }
     }
   ];
 }
-function scrollIndicatorData(config, fallback) {
-  return { ...config, scroll_indicator: scrollIndicator(config, fallback) };
+var LAYOUT_FIELDS = {
+  list: ["grip", "road_warning", "road_temperature", "road_surface", "wind", "precipitation"],
+  station: FIELDS,
+  line: ["grip", "road_warning", "road_temperature", "wind"]
+};
+function layoutFields(config) {
+  return LAYOUT_FIELDS[config.layout ?? "list"] ?? FIELDS;
 }
-function tidyScrollIndicator(config, fallback) {
-  const tidied = { ...config };
-  if (scrollIndicator(tidied, fallback) === fallback) {
-    delete tidied.scroll_indicator;
+function hiddenFields(config, shown) {
+  const offered = layoutFields(config);
+  return FIELDS.filter((field) => offered.includes(field) ? !shown.includes(field) : (config.hide ?? []).includes(field));
+}
+function rest(config, text) {
+  const list = (config.layout ?? "list") === "list";
+  const held = heightStyle(config, "grid") !== "";
+  return [
+    ...list ? [{ name: "title", selector: { text: {} } }] : [],
+    { name: "icon", selector: { icon: {} } },
+    ...list && !held ? [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }] : [],
+    {
+      name: "shown",
+      selector: {
+        select: {
+          multiple: true,
+          mode: "list",
+          options: layoutFields(config).map((value) => ({ value, label: text(`labels.${value}`) }))
+        }
+      }
+    },
+    // Only the list's rows take a tap: one station's tiles open their own sensors, and the line opens its popup.
+    ...list ? [
+      {
+        type: "expandable",
+        name: "interactions",
+        flatten: true,
+        schema: [
+          { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
+          { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
+          { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
+        ]
+      }
+    ] : []
+  ];
+}
+function compactStations(stations) {
+  return stationsOf(stations).map((station) => station.name ? { device: station.device, name: station.name } : station.device);
+}
+var RoadConditionsCardEditor = class extends i4 {
+  constructor() {
+    super(...arguments);
+    this.config = { type: "custom:road-conditions-card", stations: [] };
   }
-  return tidied;
+  setConfig(config) {
+    this.config = { ...config };
+  }
+  render() {
+    if (!this.hass) {
+      return A;
+    }
+    const data = this.data(this.config);
+    return b2`
+            <ha-form
+                .hass=${this.hass}
+                .data=${{ ...data, stations: stationsOf(this.config.stations) }}
+                .schema=${schema((key) => this.text(key))}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                @value-changed=${(event) => this.changed(event.detail.value)}
+            ></ha-form>
+            <!-- Home Assistant's list of objects shows no helper text, so the stations' one is drawn here, between the list and
+                 the fields after it, which are a form of their own so it can sit there. -->
+            <p class="helper">${this.text("editor.stations_helper")}</p>
+            <ha-form
+                class="rest"
+                .hass=${this.hass}
+                .data=${{ ...data, shown: layoutFields(this.config).filter((field) => !(this.config.hide ?? []).includes(field)) }}
+                .schema=${rest(this.config, (key) => this.text(key))}
+                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
+                .computeHelper=${(entry) => this.helper(entry.name)}
+                @value-changed=${(event) => {
+      const { shown, ...value } = event.detail.value;
+      this.changed({ ...this.config, ...value, hide: hiddenFields(this.config, shown ?? []) });
+    }}
+            ></ha-form>
+        `;
+  }
+  static get styles() {
+    return i`
+            .helper {
+                margin: 8px 0 0;
+                padding: 0 16px;
+                font-size: 12px;
+                line-height: 1.4;
+                color: var(--secondary-text-color);
+            }
+
+            /* As far from the paragraph as ha-form keeps its own fields apart. */
+            ha-form.rest {
+                display: block;
+                margin-top: 24px;
+            }
+        `;
+  }
+  /** The configuration with the defaults filled in after its own keys, so an option set later goes to its end. */
+  data(config) {
+    const data = { ...config };
+    for (const [key, value] of Object.entries({ ...DEFAULTS, list_rows: DEFAULT_LIST_ROWS })) {
+      data[key] ?? (data[key] = value);
+    }
+    return data;
+  }
+  changed(value) {
+    const config = { ...value };
+    config.stations = compactStations(config.stations ?? []);
+    for (const key of ["title", "icon", "list_rows"]) {
+      if (config[key] === "" || config[key] === void 0 || config[key] === null) {
+        delete config[key];
+      }
+    }
+    if (config.list_rows === DEFAULT_LIST_ROWS) {
+      delete config.list_rows;
+    }
+    if (config.hide?.length === 0) {
+      delete config.hide;
+    }
+    for (const [key, value2] of Object.entries(DEFAULTS)) {
+      if (config[key] === value2) {
+        delete config[key];
+      }
+    }
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+  text(key) {
+    return translate(this.language(), key);
+  }
+  /** The fields' helpers, for the fields that have one. */
+  helper(name) {
+    const key = `editor.${name}_helper`;
+    const helper = translate(this.language(), key);
+    return helper === key ? void 0 : helper;
+  }
+  language() {
+    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
+  }
+};
+__decorateClass([
+  n4({ attribute: false })
+], RoadConditionsCardEditor.prototype, "hass", 2);
+__decorateClass([
+  r5()
+], RoadConditionsCardEditor.prototype, "config", 2);
+if (!customElements.get("road-conditions-card-editor")) {
+  customElements.define("road-conditions-card-editor", RoadConditionsCardEditor);
 }
+
+// src/fade.ts
 var fadeStyles = i`
     .fades {
         --fade-length: min(24px, 25%);
@@ -705,27 +1267,46 @@ var fadeStyles = i`
     }
 
     .fade-top {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
-        );
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px))
+            ),
+            linear-gradient(#000, #000);
     }
 
     .fade-bottom {
-        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px));
+        mask-image: linear-gradient(to top, transparent, #000 var(--fade-length, 24px)), linear-gradient(#000, #000);
     }
 
     .fade-top.fade-bottom {
-        mask-image: linear-gradient(
-            to bottom,
-            #000 var(--fade-top-offset, 0px),
-            transparent var(--fade-top-offset, 0px),
-            #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
-            #000 calc(100% - var(--fade-length, 24px)),
-            transparent
-        );
+        mask-image:
+            linear-gradient(
+                to bottom,
+                #000 var(--fade-top-offset, 0px),
+                transparent var(--fade-top-offset, 0px),
+                #000 calc(var(--fade-top-offset, 0px) + var(--fade-length, 24px)),
+                #000 calc(100% - var(--fade-length, 24px)),
+                transparent
+            ),
+            linear-gradient(#000, #000);
+    }
+
+    /*
+     * The fade stops short of the part's own scrollbar, which a second layer keeps whole. --look-bar is what the bar
+     * takes, from look.ts, and nothing in a card without it.
+     */
+    .fade-top,
+    .fade-bottom {
+        mask-size:
+            calc(100% - var(--look-bar, 0px)) 100%,
+            var(--look-bar, 0px) 100%;
+        mask-position:
+            0 0,
+            100% 0;
+        mask-repeat: no-repeat;
     }
 
     /* Over the card's own scrollbar style, whatever its selector. */
@@ -807,444 +1388,949 @@ var ScrollFade = class {
   }
 };
 
-// src/localize/languages/en.json
-var en_default = {
-  common: {
-    name: "Road conditions",
-    description: "Grip, temperatures, road surface, wind, rain and visibility from road weather stations",
-    invalid_configuration: "Invalid configuration. Add at least one road weather station.",
-    invalid_height: "Invalid height. height and max_height must be positive numbers of pixels, and height_mode auto, fixed or max.",
-    invalid_row_step: "Invalid rounding. row_step must be full or half.",
-    invalid_scroll_indicator: "Invalid scroll_indicator. It must be both, fade or scrollbar.",
-    station_without_device: "Invalid configuration. Every station needs its device.",
-    no_station: "No sensors found for this station",
-    no_readings: "No readings from this station right now"
-  },
-  labels: {
-    road_temperature: "Road temperature",
-    air_temperature: "Air temperature",
-    road_surface: "Road surface",
-    wind: "Wind",
-    precipitation: "Precipitation",
-    visibility: "Visibility",
-    road_warning: "Road weather warning"
-  },
-  scale: {
-    very_slippery: "Very slippery",
-    winter: "Winter road",
-    good: "Good grip"
-  },
-  precipitation: {
-    none: "No rain",
-    very_light: "Light",
-    drizzle: "Drizzle",
-    rain: "Rain",
-    snow: "Snow",
-    wet_sleet: "Wet sleet",
-    sleet: "Sleet",
-    hail: "Hail",
-    ice_crystals: "Ice crystals",
-    snow_grains: "Snow grains",
-    graupel: "Graupel",
-    freezing_drizzle: "Freezing drizzle",
-    freezing_rain: "Freezing rain",
-    snow_or_sleet: "Snow/sleet",
-    heavy_rain: "Heavy rain",
-    heavy_snow: "Heavy snow",
-    heavy_sleet: "Heavy sleet",
-    heavy_snow_or_sleet: "Heavy snow/sleet"
-  },
-  editor: {
-    title: "Title",
-    stations: "Stations",
-    stations_helper: "Road weather stations of Digitraffic Live. The card has two modes. With a single station, it shows full details in a roomier layout. With several stations, it shows the details condensed, one row per station.",
-    device: "Road weather station",
-    name: "Name",
-    name_helper: "Replaces the station's own name",
-    row_step: "Rounding in a sections view",
-    row_step_helper: "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space.",
-    row_step_full: "Whole rows",
-    row_step_half: "Half rows",
-    scroll_indicator: "Scrolling",
-    scroll_indicator_helper: "Shown when the card's height is limited and its content doesn't all fit",
-    scroll_indicator_both: "Faded edge and scrollbar",
-    scroll_indicator_fade: "Faded edge",
-    scroll_indicator_scrollbar: "Scrollbar"
-  }
-};
-
-// src/localize/languages/fi.json
-var fi_default = {
-  common: {
-    name: "Keli",
-    description: "Ties\xE4\xE4asemien pito, l\xE4mp\xF6tilat, tienpinta, tuuli, sade ja n\xE4kyvyys",
-    invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi ties\xE4\xE4asema.",
-    invalid_height: "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikselein\xE4, ja korkeustilan (height_mode) auto, fixed tai max.",
-    invalid_row_step: "Virheellinen py\xF6ristys. Py\xF6ristyksen (row_step) on oltava full tai half.",
-    invalid_scroll_indicator: "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
-    station_without_device: "Virheellinen konfiguraatio. Jokaiselle asemalle tarvitaan laite (device).",
-    no_station: "Asemalta ei l\xF6ytynyt sensoreita",
-    no_readings: "Asemalta ei juuri nyt saada lukemia"
-  },
-  labels: {
-    road_temperature: "Tien l\xE4mp\xF6tila",
-    air_temperature: "Ilman l\xE4mp\xF6tila",
-    road_surface: "Tienpinta",
-    wind: "Tuuli",
-    precipitation: "Sade",
-    visibility: "N\xE4kyvyys",
-    road_warning: "Ties\xE4\xE4varoitus"
-  },
-  scale: {
-    very_slippery: "Eritt\xE4in liukas",
-    winter: "Talvikeli",
-    good: "Hyv\xE4 pito"
-  },
-  precipitation: {
-    none: "Pouta",
-    very_light: "Heikko sade",
-    drizzle: "Tihku",
-    rain: "Sade",
-    snow: "Lumi",
-    wet_sleet: "M\xE4rk\xE4 r\xE4nt\xE4",
-    sleet: "R\xE4nt\xE4",
-    hail: "Rakeita",
-    ice_crystals: "J\xE4\xE4kiteit\xE4",
-    snow_grains: "Lumijyv\xE4si\xE4",
-    graupel: "Lumirakeita",
-    freezing_drizzle: "J\xE4\xE4t\xE4v\xE4 tihku",
-    freezing_rain: "J\xE4\xE4t\xE4v\xE4 sade",
-    snow_or_sleet: "Lumi/r\xE4nt\xE4",
-    heavy_rain: "Runsas sade",
-    heavy_snow: "Runsas lumisade",
-    heavy_sleet: "Runsas r\xE4nt\xE4",
-    heavy_snow_or_sleet: "Runsas lumi/r\xE4nt\xE4"
-  },
-  editor: {
-    title: "Otsikko",
-    stations: "Asemat",
-    stations_helper: "Digitraffic Liven ties\xE4\xE4asemat. Kortilla on kaksi tilaa. Lis\xE4\xE4m\xE4ll\xE4 vain yhden aseman, n\xE4ytet\xE4\xE4n kattavat tiedot v\xE4ljemm\xE4ll\xE4 asettelulla. Lis\xE4\xE4m\xE4ll\xE4 useamman aseman, n\xE4ytet\xE4\xE4n tiedot tiivistettyn\xE4 ja asemakohtaisesti rivitettyn\xE4.",
-    device: "Ties\xE4\xE4asema",
-    name: "Nimi",
-    name_helper: "Korvaa aseman oman nimen",
-    row_step: "Py\xF6ristys osioihin jaetussa n\xE4kym\xE4ss\xE4",
-    row_step_helper: "Automaattisella rivikorkeudella kortin korkeus py\xF6ristet\xE4\xE4n yl\xF6sp\xE4in kokonaisiin riveihin, tai tilan s\xE4\xE4st\xE4miseksi puolikkaisiin riveihin.",
-    row_step_full: "Kokonaisiin riveihin",
-    row_step_half: "Puolikkaisiin riveihin",
-    scroll_indicator: "Vieritys",
-    scroll_indicator_helper: "N\xE4kyy, kun kortin korkeus on rajattu eik\xE4 koko sis\xE4lt\xF6 mahdu siihen",
-    scroll_indicator_both: "H\xE4ivytetty reuna ja vierityspalkki",
-    scroll_indicator_fade: "H\xE4ivytetty reuna",
-    scroll_indicator_scrollbar: "Vierityspalkki"
-  }
-};
-
-// src/localize/localize.ts
-var FILES = { "./languages/en.json": en_default, "./languages/fi.json": fi_default };
-var LANGUAGES = Object.fromEntries(
-  Object.entries(FILES).map(([path, table]) => [path.replace(/^.*\/|\.json$/g, "").toLowerCase(), table])
-);
-var LANGUAGE_CODES = Object.keys(LANGUAGES).sort();
-function translate(language, key) {
-  for (const code of languageCodes(language)) {
-    const text = read(LANGUAGES[code], key);
-    if (text !== void 0) {
-      return text;
+// src/look.ts
+var lookHeader = /* @__PURE__ */ (() => i`
+    .look-header {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 32px;
+        min-width: 0;
     }
-  }
-  return read(LANGUAGES.en, key) ?? key;
-}
-function languageCodes(language) {
-  const tag = (language ?? "en").trim().toLowerCase().replace(/_/g, "-");
-  const base = tag.split("-")[0];
-  return tag === base ? [base] : [tag, base];
-}
-function read(table, key) {
-  let value = table;
-  for (const part of key.split(".")) {
-    if (value === null || typeof value !== "object") {
-      return void 0;
+
+    .look-title {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 20px;
+        line-height: 24px;
+        font-weight: 400;
+        color: var(--primary-text-color);
     }
-    value = value[part];
-  }
-  return typeof value === "string" ? value : void 0;
-}
-function browserLanguage() {
-  return document.documentElement.lang || navigator.language || "en";
-}
 
-// src/height.ts
-var HEIGHT_MODES = ["auto", "fixed", "max"];
-var pixels = (value) => value == null || typeof value === "number" && Number.isFinite(value) && value > 0;
-function validHeight(config) {
-  return (config.height_mode == null || HEIGHT_MODES.includes(config.height_mode)) && pixels(config.height) && pixels(config.max_height);
-}
-function heightMode(config) {
-  return config.height_mode ?? (config.height ? "fixed" : config.max_height ? "max" : "auto");
-}
-var ROW_HEIGHT = 56;
-var ROW_GAP = 8;
-function heightStyle(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout === "grid" && typeof rows === "number") {
-    return "height: 100%";
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return `height: ${Math.max(config.height, minimum)}px`;
-  }
-  return mode === "max" && config.max_height ? `max-height: ${Math.max(config.max_height, minimum)}px` : "";
-}
-function gridMinRows(minimum) {
-  return Math.max(1, Math.ceil((minimum + ROW_GAP) / (ROW_HEIGHT + ROW_GAP)));
-}
-function heightCardSize(config, content, minimum = 0) {
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return Math.max(1, Math.round(Math.max(config.height, minimum) / 50));
-  }
-  return mode === "max" && config.max_height ? Math.max(1, Math.min(content, Math.round(Math.max(config.max_height, minimum) / 50))) : content;
-}
-
-// src/rows.ts
-var ROW_STEPS = ["full", "half"];
-var ROW_PX = 64;
-var ROW_GAP_PX = 8;
-function validRowStep(config) {
-  return config.row_step === void 0 || config.row_step === null || ROW_STEPS.includes(config.row_step);
-}
-var step = (config) => config.row_step === "half" ? ROW_PX / 2 : ROW_PX;
-var SLACK_PX = 0.01;
-function drawnScale(card) {
-  const layout = Number.parseFloat(getComputedStyle(card).width) || 0;
-  const drawn = card.getBoundingClientRect().width;
-  return layout > 0 && drawn > 0 ? drawn / layout : 1;
-}
-function filledHeight(content, config, limit = Infinity) {
-  return Math.min(Math.max(1, Math.ceil((content - SLACK_PX + ROW_GAP_PX) / step(config))) * step(config) - ROW_GAP_PX, limit);
-}
-function spareRoom(filled, content) {
-  return Math.max(0, Math.floor(filled - content + SLACK_PX));
-}
-function heldSpare(held, content) {
-  const spare = spareRoom(held, content);
-  return spare < ROW_PX ? spare : 0;
-}
-function fillLimit(config, layout, minimum = 0) {
-  const rows = config.grid_options ? config.grid_options.rows : config.layout_options?.grid_rows;
-  if (layout !== "grid" || typeof rows === "number") {
-    return 0;
-  }
-  const mode = heightMode(config);
-  if (mode === "fixed" && config.height) {
-    return 0;
-  }
-  if (mode !== "max" || !config.max_height) {
-    return Infinity;
-  }
-  const down = Math.floor((config.max_height + ROW_GAP_PX) / step(config)) * step(config) - ROW_GAP_PX;
-  return Math.max(down, filledHeight(minimum, config));
-}
-function filledStyle(config, layout, minimum, filled) {
-  const limit = fillLimit(config, layout, minimum);
-  if (!limit) {
-    return heightStyle(config, layout, minimum);
-  }
-  return [limit < Infinity && `max-height: ${limit}px`, filled && `min-height: ${filled}px`].filter(Boolean).join("; ");
-}
-function rowStepSchema(config, text) {
-  if (heightMode(config) === "fixed" && config.height) {
-    return [];
-  }
-  return [
-    {
-      name: "row_step",
-      selector: {
-        select: { mode: "dropdown", options: ROW_STEPS.map((value) => ({ value, label: text(`editor.row_step_${value}`) })) }
-      }
+    /* Flex boxes without a line height: an inline icon's line box sits it below the disc's centre. */
+    .look-disc {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 0;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: color-mix(in srgb, var(--look-state, var(--secondary-text-color)) 16%, transparent);
+        color: var(--look-state, var(--state-icon-color, var(--secondary-text-color)));
+        --mdc-icon-size: 20px;
     }
-  ];
-}
-function rowStepData(config) {
-  return { ...config, row_step: config.row_step ?? "full" };
-}
-function tidyRowStep(config) {
-  const tidied = { ...config };
-  if (tidied.row_step !== "half" || heightMode(tidied) === "fixed" && tidied.height) {
-    delete tidied.row_step;
-  }
-  return tidied;
-}
 
-// src/stations.ts
-function stationsOf(stations) {
-  return (Array.isArray(stations) ? stations : []).map((station) => typeof station === "string" ? { device: station } : station).filter((station) => !!station?.device);
-}
-function stationSensors(hass, device) {
-  const found = {};
-  for (const entry of Object.values(hass.entities ?? {})) {
-    const key = entry?.translation_key;
-    if (entry && entry.device_id === device && entry.platform === PLATFORM && key && SENSORS.includes(key)) {
-      found[key] = entry.entity_id;
+    .look-disc ha-icon {
+        display: flex;
     }
-  }
-  return found;
-}
-function stationDevices(hass) {
-  const devices = Object.values(hass.entities ?? {}).filter((entry) => entry?.platform === PLATFORM && SENSORS.includes(entry.translation_key) && entry.device_id).map((entry) => entry?.device_id);
-  return [...new Set(devices)];
-}
-function stationName(hass, station) {
-  const device = hass.devices?.[station.device];
-  return station.name || device?.name_by_user || device?.name || station.device;
-}
-function reading(hass, entityId) {
-  const entity = entityId ? hass.states[entityId] : void 0;
-  return entity && entity.state !== "unknown" && entity.state !== "unavailable" ? entity : void 0;
-}
-function scale(condition) {
-  const position = GRIP_SCALE.indexOf(condition ?? "");
-  return GRIP_SCALE.map((part, index) => ({ condition: index <= position ? GRIP_SCALE[position] : part, lit: index <= position }));
-}
-function showGusts(speed, gusts) {
-  const speedFactor = WIND_UNITS[String(speed.attributes.unit_of_measurement)];
-  const gustsFactor = WIND_UNITS[String(gusts.attributes.unit_of_measurement)];
-  if (speedFactor === void 0 || gustsFactor === void 0) {
-    return Number(gusts.state) > Number(speed.state);
-  }
-  return Number(gusts.state) * gustsFactor - Number(speed.state) * speedFactor >= GUST_MARGIN;
-}
-function precipitation(type, code) {
-  const heavy = HEAVY.includes(code ?? "");
-  if (type && PRECIPITATION_TYPE_ICONS[type]) {
-    const icon2 = type === "rain" && code === "light" ? "wi:showers" : PRECIPITATION_TYPE_ICONS[type];
-    const text2 = heavy && HEAVY_TEXTS[type] || type;
-    return { icon: icon2, text: text2, notable: FREEZING.includes(type) || heavy && type !== "none" };
-  }
-  const [icon, text] = code && PRECIPITATION_ICONS[code] || ["wi:na", void 0];
-  return { icon, text, notable: heavy };
-}
 
-// src/editor.ts
-function schema(text) {
-  return [
-    { name: "title", selector: { text: {} } },
-    {
-      name: "stations",
-      required: true,
-      selector: {
-        object: {
-          multiple: true,
-          label_field: "device",
-          description_field: "name",
-          fields: {
-            device: {
-              label: text("editor.device"),
-              required: true,
-              // The device classes of a station's sensors, as a station has only those it reports. The integration's
-              // other devices have none of them: feeds no class, departures timestamps.
-              selector: {
-                device: {
-                  entity: {
-                    integration: PLATFORM,
-                    domain: "sensor",
-                    device_class: ["temperature", "enum", "wind_speed", "precipitation_intensity", "distance"]
-                  }
-                }
-              }
-            },
-            // A field inside the object selector takes its helper from here; ha-form's computeHelper doesn't reach it.
-            name: { label: text("editor.name"), description: text("editor.name_helper"), selector: { text: {} } }
-          }
+    /* The title's 24 px line ends 4 px above the row's end, so this line starts 2 px under it. */
+    .look-sub {
+        flex: none;
+        min-width: 0;
+        margin-top: -2px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    /* Indented to the title: the disc and the gap. */
+    .look-header:has(.look-disc) + .look-sub {
+        padding-inline-start: 40px;
+    }
+`)();
+var lookScroll = /* @__PURE__ */ (() => i`
+    .look-scroll {
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+        scrollbar-color: auto;
+        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
+        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+    }
+
+    .look-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--secondary-text-color) 45%, transparent);
+    }
+
+    .look-scroll::-webkit-scrollbar-thumb:hover {
+        background: var(--secondary-text-color);
+    }
+
+    /* While a fold slides, set by the card on an ancestor, the thumb would change size on every frame. */
+    .look-sliding .look-scroll::-webkit-scrollbar-thumb {
+        background: transparent;
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        .look-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: color-mix(in srgb, var(--secondary-text-color) 45%, transparent) transparent;
         }
-      }
     }
-  ];
+`)();
+function markBar(host, scroller) {
+  host.style.setProperty("--look-bar", `${scroller ? scroller.offsetWidth - scroller.clientWidth : 0}px`);
 }
-function compactStations(stations) {
-  return stationsOf(stations).map((station) => station.name ? { device: station.device, name: station.name } : station.device);
-}
-var RoadConditionsCardEditor = class extends i4 {
-  constructor() {
-    super(...arguments);
-    this.config = { type: "custom:road-conditions-card", stations: [] };
-  }
-  setConfig(config) {
-    this.config = { ...config };
-  }
-  render() {
-    if (!this.hass) {
-      return A;
+var lookLine = /* @__PURE__ */ (() => i`
+    .look-line {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        box-sizing: border-box;
+        height: 56px;
+        padding: 12px;
     }
-    return b2`
-            <ha-form
-                .hass=${this.hass}
-                .data=${{ ...this.config, stations: stationsOf(this.config.stations) }}
-                .schema=${schema((key) => this.text(key))}
-                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                @value-changed=${(event) => this.changed(event.detail.value)}
-            ></ha-form>
-            <!-- Home Assistant's list of objects shows no helper text, so the stations' one is drawn here, between the list and
-                 the height fields, which are a form of their own so it can sit there. -->
-            <p class="helper">${this.text("editor.stations_helper")}</p>
-            <ha-form
-                class="height"
-                .hass=${this.hass}
-                .data=${scrollIndicatorData(rowStepData(this.config), DEFAULT_SCROLL_INDICATOR)}
-                .schema=${[...rowStepSchema(this.config, (key) => this.text(key)), ...scrollIndicatorSchema((key) => this.text(key))]}
-                .computeLabel=${(entry) => this.text(`editor.${entry.name}`)}
-                .computeHelper=${(entry) => this.helper(entry.name)}
-                @value-changed=${(event) => this.changed({ ...this.config, ...event.detail.value })}
-            ></ha-form>
-        `;
-  }
-  static get styles() {
-    return i`
-            .helper {
-                margin: 8px 0 0;
-                padding: 0 16px;
-                font-size: 12px;
-                line-height: 1.4;
-                color: var(--secondary-text-color);
-            }
 
-            /* As far from the paragraph as ha-form keeps its own fields apart. */
-            ha-form.height {
-                display: block;
-                margin-top: 24px;
-            }
-        `;
-  }
-  changed(value) {
-    const config = tidyScrollIndicator(tidyRowStep(value), DEFAULT_SCROLL_INDICATOR);
-    config.stations = compactStations(config.stations ?? []);
-    if (!config.title) {
-      delete config.title;
+    .look-line-main {
+        flex: 0 1 auto;
+        min-width: 0;
+        font-size: 16px;
+        line-height: 24px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
-  }
-  text(key) {
-    return translate(this.language(), key);
-  }
-  /** The height fields' helpers, for the fields that have one. */
-  helper(name) {
-    const key = `editor.${name}_helper`;
-    const helper = translate(this.language(), key);
-    return helper === key ? void 0 : helper;
-  }
-  language() {
-    return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
-  }
-};
-__decorateClass([
-  n4({ attribute: false })
-], RoadConditionsCardEditor.prototype, "hass", 2);
-__decorateClass([
-  r5()
-], RoadConditionsCardEditor.prototype, "config", 2);
-if (!customElements.get("road-conditions-card-editor")) {
-  customElements.define("road-conditions-card-editor", RoadConditionsCardEditor);
-}
+
+    /* Its basis is 0, so the main text has the first claim on the room. The words and the icons lie in one cell, the
+       hidden one keeping its width, so each can be measured whichever is shown. */
+    .look-line-rest {
+        flex: 1 1 0;
+        min-width: 0;
+        display: grid;
+        justify-items: end;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .look-rest-long,
+    .look-rest-short {
+        grid-area: 1 / 1;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .look-rest-short {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-long,
+    .look-fit-none .look-rest-long {
+        visibility: hidden;
+    }
+
+    .look-fit-icons .look-rest-short {
+        visibility: visible;
+    }
+
+    .look-rest-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-item ha-icon {
+        display: flex;
+    }
+
+    /* A part that is only an icon, in the words before the rest. */
+    .look-rest-icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 6px;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-rest-short .look-rest-icon {
+        margin-inline-end: 0;
+    }
+
+    /* Hidden but still laid out, out of the flow at the row's end, so measureLine() can read the room it needs. */
+    .look-line-iconic .look-line-label {
+        position: absolute;
+        inset-inline-end: 0;
+        visibility: hidden;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+`)();
+
+// src/styles.ts
+var cardStyles = i`
+    :host {
+        --road-very-slippery: var(--road-conditions-very-slippery-color, var(--error-color, #db4437));
+        --road-slippery: var(--road-conditions-slippery-color, #f4511e);
+        --road-fair-winter: var(--road-conditions-fair-winter-color, #fb8c00);
+        --road-good-winter: var(--road-conditions-good-winter-color, #ffb300);
+        --road-fair: var(--road-conditions-fair-color, #9ccc65);
+        --road-good: var(--road-conditions-good-color, var(--success-color, #43a047));
+    }
+
+    ha-card {
+        /* ha-card's own transition covers every property, so a change in the rows filled would animate. */
+        transition: none;
+        box-sizing: border-box;
+        font-variant-numeric: tabular-nums;
+    }
+
+    ha-card.full,
+    ha-card.station {
+        display: flex;
+        flex-direction: column;
+        padding: 16px;
+        overflow: hidden;
+    }
+
+    ha-card.narrow {
+        padding: 12px;
+        --look-pad: 12px;
+    }
+
+    button {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: inherit;
+        color: inherit;
+        text-align: start;
+        cursor: pointer;
+    }
+
+    .message {
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--secondary-text-color);
+        overflow-wrap: anywhere;
+    }
+
+    .grip-very_slippery {
+        color: var(--road-very-slippery);
+    }
+    .grip-slippery {
+        color: var(--road-slippery);
+    }
+    .grip-fair_winter {
+        color: var(--road-fair-winter);
+    }
+    .grip-good_winter {
+        color: var(--road-good-winter);
+    }
+    .grip-fair {
+        color: var(--road-fair);
+    }
+    .grip-good {
+        color: var(--road-good);
+    }
+
+    .icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        --mdc-icon-size: 16px;
+        color: var(--state-icon-color, var(--secondary-text-color));
+    }
+
+    /* A flex box, as Home Assistant's icon inside it is inline and would sit low in its line. */
+    ha-icon.icon {
+        display: flex;
+    }
+
+    /* Weather Icons leave a wide margin inside their canvas, so they are drawn larger to match. */
+    svg.icon {
+        width: 21px;
+        height: 21px;
+        margin: -2.5px;
+        fill: currentColor;
+    }
+
+    /* A road weather warning, and freezing or heavy precipitation, matter at a glance. */
+    .notable,
+    .notable .icon {
+        color: var(--warning-color, #ffa600);
+    }
+
+    /* The scale is six parts, faint in the colours of their conditions, lit up to the one the road is in. */
+    .scale {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .scale.small {
+        flex: none;
+        width: 72px;
+        gap: 2px;
+    }
+
+    .scale.small .part {
+        height: 4px;
+    }
+
+    .scale.large {
+        gap: 3px;
+    }
+
+    .scale.large .part {
+        height: 8px;
+    }
+
+    .scale.large .part:first-child {
+        border-start-start-radius: 4px;
+        border-end-start-radius: 4px;
+    }
+
+    .scale.large .part:last-child {
+        border-start-end-radius: 4px;
+        border-end-end-radius: 4px;
+    }
+
+    .part {
+        background: currentColor;
+        opacity: 0.25;
+        transition:
+            opacity 0.6s ease-out,
+            color 0.6s ease-out;
+    }
+
+    .part.lit {
+        opacity: 1;
+    }
+
+    /* ---- The list ---- */
+
+    /* It reaches 6 px into the card's padding at its start too, and pads its rows back, so a lit row's rounded start
+       isn't clipped. */
+    .list {
+        flex: 1 1 auto;
+        min-height: 0;
+        margin-top: 8px;
+        margin-inline-start: -6px;
+        padding-inline-start: 6px;
+    }
+
+    .list.headless {
+        margin-top: 0;
+    }
+
+    /* Following its content, the list scrolls past list_rows. Held, it has what the card leaves it. */
+    ha-card.follows .list {
+        max-height: var(--road-list);
+    }
+
+    /* At 12 px of padding the bar would meet a lit row's end, so everything ends 2 px earlier, as on departures-card. */
+    ha-card.narrow .list {
+        padding-inline-end: 6px;
+    }
+
+    ha-card.narrow.full .look-header {
+        margin-inline-end: 2px;
+    }
+
+    /* The bar starts and ends where the rows' texts do, 10 px inside the first and last rows. */
+    .list::-webkit-scrollbar-track {
+        margin-block: 10px;
+    }
+
+    /* The rows give way down to 76 px before the list scrolls or the card takes another row, and take up to 88 px where
+       the list has the room. */
+    .list {
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* 76 to 88 px with three lines of 20 px, 2 px apart, and 22 px less for each line the config leaves out, as
+       --road-row says. Its rule is drawn inside it. */
+    .row {
+        position: relative;
+        z-index: 0;
+        box-sizing: border-box;
+        display: flex;
+        flex: 1 1 calc(var(--road-row, 76px) + 12px);
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        width: 100%;
+        min-height: var(--road-row, 76px);
+        max-height: calc(var(--road-row, 76px) + 12px);
+    }
+
+    .list.measuring > .row {
+        flex: none;
+        height: var(--road-row, 76px);
+    }
+
+    .row + .row {
+        box-shadow: inset 0 1px var(--divider-color);
+    }
+
+    /* The lit area: 4 px past the row's content at both ends and 2 px off the rules above and under it. */
+    .row::after {
+        content: "";
+        position: absolute;
+        inset: 2px -4px;
+        z-index: -1;
+        border-radius: 8px;
+    }
+
+    .row:focus-visible {
+        outline: none;
+    }
+
+    .row:focus-visible::after {
+        outline: 2px solid var(--primary-color);
+    }
+
+    .ln {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        height: 20px;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .ln.first {
+        font-size: 14px;
+        color: var(--primary-text-color);
+    }
+
+    .row-name,
+    .row-message {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* The grade gives way to the name only past half of the row. */
+    .row-grade {
+        flex: 0 1 auto;
+        max-width: 60%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .grip {
+        color: var(--secondary-text-color);
+        white-space: nowrap;
+    }
+
+    .row-grade .grip {
+        margin-inline-start: 4px;
+        font-size: 12px;
+    }
+
+    /* A line of values: those that fit whole, then one cut short while enough of it shows, as fit() measures. */
+    .vals {
+        flex: 1 1 auto;
+        display: flex;
+        gap: 10px;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+    }
+
+    .val {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .val.cut {
+        display: block;
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .val.cut .icon {
+        display: inline-flex;
+        vertical-align: -3px;
+        margin-inline-end: 3px;
+    }
+
+    .val.gone {
+        display: none;
+    }
+
+    /* ---- One station ---- */
+
+    /*
+     * Four rows, 248 px, with the grade and two lines of tiles: the border's 2 and the padding's 32, the header's 32, the
+     * grade's 28 and its scale's 8 from 12 px under the header, and the tiles from 10 px under the scale, two lines of
+     * 58 px with 8 between. The tiles take whatever the card has left, so a line less of them, no grade, or the narrow
+     * card's 12 px padding leaves no gap.
+     */
+    ha-card.station .look-header {
+        flex: none;
+    }
+
+    ha-card.station > .message {
+        margin-top: 12px;
+    }
+
+    .gauge {
+        flex: none;
+        margin-top: 12px;
+    }
+
+    .grade {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        width: 100%;
+        height: 28px;
+        border-radius: 4px;
+    }
+
+    .grade .grade-word {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 20px;
+        line-height: 28px;
+        font-weight: 500;
+    }
+
+    .grade .grip {
+        font-size: 14px;
+        color: var(--primary-text-color);
+    }
+
+    .grade:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    /* Six columns, so three tiles to a line take two each, two or four take three, and five put their last two wider. */
+    .tiles {
+        flex: 1 1 auto;
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-auto-rows: 1fr;
+        gap: 8px;
+        margin-top: 10px;
+    }
+
+    .tiles > .tile {
+        grid-column: span 2;
+        height: auto;
+        min-height: 0;
+        justify-content: center;
+    }
+
+    .tiles.count-1 > .tile {
+        grid-column: span 6;
+    }
+
+    .tiles.count-2 > .tile,
+    .tiles.count-4 > .tile,
+    .tiles.count-5 > .tile:nth-child(n + 4) {
+        grid-column: span 3;
+    }
+
+    /* Without the grade the card is a row lower, and its tiles 50 to 57 px: less padding, and a 24 px value. */
+    ha-card.compact .tiles {
+        margin-top: 4px;
+    }
+
+    ha-card.compact .tile {
+        padding-block: 5px;
+    }
+
+    ha-card.compact .tile-value {
+        height: 24px;
+        line-height: 24px;
+    }
+
+    ha-card.compact .wind > .two,
+    ha-card.compact .tile-value.text.split {
+        font-size: 11px;
+        line-height: 12px;
+    }
+
+    ha-card.compact .tile.bare .tile-value.text {
+        height: 36px;
+    }
+
+    /* A tile, as on climate-overview-card: its name over its value, 58 px whatever the value does. */
+    .tile {
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        height: 58px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+    }
+
+    button.tile:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    .tile-name {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        height: 16px;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--secondary-text-color);
+    }
+
+    .tile-name > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tile-name .icon {
+        width: 14px;
+        height: 14px;
+        --mdc-icon-size: 14px;
+    }
+
+    .tile-name svg.icon {
+        width: 18px;
+        height: 18px;
+        margin: -2px;
+    }
+
+    .tile-value {
+        position: relative;
+        display: block;
+        min-width: 0;
+        height: 26px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 18px;
+        line-height: 26px;
+    }
+
+    .tile.none .tile-value {
+        color: var(--secondary-text-color);
+    }
+
+    /* The wind on one line, or with its gusts on a second, smaller, where one doesn't fit, as fit() measures. Both lie in
+       one cell, so the one line is measured whichever is shown. */
+    .tile-value.wind {
+        display: grid;
+    }
+
+    .wind > .one,
+    .wind > .two {
+        grid-area: 1 / 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .wind > .two {
+        display: flex;
+        flex-direction: column;
+        font-size: 12px;
+        line-height: 13px;
+        visibility: hidden;
+    }
+
+    .wind.split > .one {
+        visibility: hidden;
+    }
+
+    .wind.split > .two {
+        visibility: visible;
+    }
+
+    .gusts {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .gusts .icon {
+        width: 12px;
+        height: 12px;
+        --mdc-icon-size: 12px;
+    }
+
+    /* The road surface and precipitation on two lines, smaller, where one doesn't fit, and on three without the tile's
+       name where two don't, its icon then before its first line. */
+    .tile-value.text.split {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        white-space: normal;
+        font-size: 12px;
+        line-height: 13px;
+    }
+
+    .tile.bare .tile-name {
+        display: none;
+    }
+
+    .tile.bare .tile-value.text {
+        height: 42px;
+        -webkit-line-clamp: 3;
+    }
+
+    .text-icon {
+        display: none;
+    }
+
+    .tile.bare .text-icon {
+        display: block;
+        float: left;
+        height: 13px;
+        margin-inline-end: 4px;
+    }
+
+    .text-icon .icon {
+        width: 14px;
+        height: 14px;
+        --mdc-icon-size: 14px;
+    }
+
+    /* The text wrapped at the split size, unseen, for fit() to count its lines. */
+    .text .measure {
+        position: absolute;
+        inset: 0 0 auto;
+        visibility: hidden;
+        white-space: normal;
+        font-size: 12px;
+        line-height: 13px;
+    }
+
+    /* A pill that opens its sensor, measured as one that opens a popup: the warning's tint and icon, the text readable. */
+    .pill.warn {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        box-sizing: border-box;
+        padding: 3px 10px 3px 8px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        font-size: 12px;
+        line-height: 18px;
+        white-space: nowrap;
+        color: var(--primary-text-color);
+        background: color-mix(in srgb, var(--warning-color, #ffa600) 15%, transparent);
+        --mdc-icon-size: 16px;
+    }
+
+    .pill.warn ha-icon {
+        display: flex;
+        color: var(--warning-color, #ffa600);
+    }
+
+    .pill.warn:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    /* ---- The line ---- */
+
+    /* Not clipped, as its popup opens under it or over it. Its texts cut themselves short. */
+    ha-card.line {
+        position: relative;
+        height: 56px;
+        overflow: visible;
+    }
+
+    .look-disc ha-icon {
+        display: flex;
+    }
+
+    .look-line-main {
+        flex: 0 1 auto;
+    }
+
+    /* The rest, which opens the popup, keeps its own width up to 60 % of the line, and the name has what it leaves: the
+       grade is what the line is for, so it isn't the shared line's first claim of the name. */
+    .line-tip-target {
+        flex: 0 0 auto;
+        max-width: 60%;
+        min-width: 0;
+        display: flex;
+        justify-content: flex-end;
+        margin-inline-start: auto;
+        border-radius: 6px;
+    }
+
+    .line-tip-target:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 1px;
+    }
+
+    /* On one centre line: each part a flex box of its own, the grade cut short first. */
+    .line-rest {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        font-size: 13px;
+        line-height: 20px;
+        color: var(--secondary-text-color);
+    }
+
+    .line-grade {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .line-part {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .sep {
+        flex: none;
+        opacity: 0.6;
+    }
+
+    /* The tooltip's box, as the other cards' popups: a block for each station. */
+    .tip {
+        position: absolute;
+        z-index: 3;
+        right: 6px;
+        top: calc(100% + 6px);
+        width: min(300px, calc(100% - 12px));
+        box-sizing: border-box;
+        padding: 8px;
+        border-radius: 8px;
+        font-size: 11px;
+        line-height: 15px;
+        color: var(--primary-text-color);
+        background: var(--card-background-color, #fff);
+        border: 1px solid var(--divider-color);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        pointer-events: none;
+    }
+
+    .tip.above {
+        top: auto;
+        bottom: calc(100% + 6px);
+    }
+
+    .tip[hidden] {
+        display: none;
+    }
+
+    .tip.pinned {
+        pointer-events: auto;
+    }
+
+    .tip-in {
+        --look-pad: 8px;
+    }
+
+    .tip-block + .tip-block {
+        margin-top: 8px;
+    }
+
+    .tip-title {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 600;
+        --mdc-icon-size: 13px;
+    }
+
+    .tip-title ha-icon,
+    .tip-panel ha-icon {
+        display: flex;
+        flex: none;
+    }
+
+    .tip-title ha-icon {
+        color: var(--secondary-text-color);
+    }
+
+    .tip-text {
+        color: var(--secondary-text-color);
+    }
+
+    .tip-panel {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-top: 4px;
+        padding: 3px 6px;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--secondary-text-color) 6%, transparent);
+        --mdc-icon-size: 13px;
+    }
+
+    .tip-panel ha-icon {
+        color: var(--warning-color, #ffa600);
+    }
+
+    @media (hover: hover) {
+        button.row:hover::after,
+        button.tile:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
+        }
+
+        .grade:hover .grade-word {
+            text-decoration: underline;
+        }
+
+        .pill.warn:hover {
+            border-color: var(--secondary-text-color);
+        }
+
+        .line-tip-target:hover .line-rest {
+            color: var(--primary-text-color);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .part {
+            transition: none;
+        }
+    }
+`;
 
 // src/weather-icons.ts
 var WEATHER_ICONS = {
@@ -1264,47 +2350,41 @@ var WEATHER_ICONS = {
 };
 
 // src/road-conditions-card.ts
-var STEP_PX = 32;
-var FRAME_PX = 24;
-var px = (value) => parseFloat(value) || 0;
-var SLACK_PX2 = 0.01;
-function overflows(line) {
-  const { right } = line.getBoundingClientRect();
-  return [...line.children].some((part) => part.getBoundingClientRect().right > right + SLACK_PX2);
-}
-function valueColumns(widths, room, gap) {
-  let best = { columns: 1, wide: widths.map(() => false), lines: widths.length };
-  for (let columns = 2; columns <= widths.length; columns++) {
-    const column = (room - (columns - 1) * gap) / columns;
-    if (widths.some((width) => width > 2 * column + gap + SLACK_PX2)) {
-      continue;
-    }
-    const wide = widths.map((width) => width > column + SLACK_PX2);
-    let lines = 1;
-    let used = 0;
-    for (const span of wide.map((two) => two ? 2 : 1)) {
-      if (used + span > columns) {
-        lines++;
-        used = 0;
-      }
-      used += span;
-    }
-    if (lines < best.lines) {
-      best = { columns, wide, lines };
-    }
-  }
-  return { columns: best.columns, wide: best.wide };
-}
+var NARROW_PX = 400;
+var TIP_GAP_PX = 6;
+var TIP_EDGE_PX = 8;
+var TIP_LEAST_PX = 120;
+var LEAST_CUT_PX = 44;
+var SLACK_PX = 0.01;
+var px = (value) => Number.parseFloat(value ?? "") || 0;
+var cut = (element) => element.scrollWidth > element.clientWidth + SLACK_PX;
 var RoadConditionsCard = class extends i4 {
   constructor() {
     super();
-    this.filled = 0;
-    this.spare = 0;
+    this.narrow = false;
+    this.tipAbove = false;
+    this.gestures = /* @__PURE__ */ new Map();
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
+    /** A click or a tap on the rest pins the popup, or closes it again. */
+    this.tipClick = (event) => {
+      event.stopPropagation();
+      if (this.tip === "pinned") {
+        this.closeTip();
+        return;
+      }
+      this.tip = "pinned";
+      document.addEventListener("click", this.outsideClick, true);
+    };
+    /** A click anywhere else on the page closes a pinned popup. */
+    this.outsideClick = (event) => {
+      if (!event.composedPath().includes(this)) {
+        this.closeTip();
+      }
+    };
     new ScrollFade(
       this,
-      () => this.heightStyle() ? this.renderRoot.querySelectorAll("ha-card > .station, ha-card > .rows") : [],
-      () => scrollIndicator(this.config ?? {}, DEFAULT_SCROLL_INDICATOR)
+      () => this.renderRoot.querySelectorAll("ha-card > .list"),
+      () => this.config?.hide_scrollbar ? "fade" : "both"
     );
   }
   static getConfigElement() {
@@ -1315,49 +2395,116 @@ var RoadConditionsCard = class extends i4 {
     return { stations: hass ? stationDevices(hass).slice(0, 1) : [] };
   }
   setConfig(config) {
+    const language = browserLanguage();
     if (!config || stationsOf(config.stations).length === 0) {
-      throw new Error(translate(browserLanguage(), "common.invalid_configuration"));
+      throw new Error(translate(language, "common.invalid_configuration"));
     }
     if (stationsOf(config.stations).length !== config.stations.length) {
-      throw new Error(translate(browserLanguage(), "common.station_without_device"));
+      throw new Error(translate(language, "common.station_without_device"));
     }
-    if (!validHeight(config)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_height"));
+    const removed = removedOptions(config);
+    if (removed.length > 0) {
+      throw new Error(translate(language, "common.removed_options").replace("{options}", removed.join(", ")));
     }
-    if (!validRowStep(config)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_row_step"));
+    const badTypes = config.layout != null && !LAYOUTS.includes(config.layout) || config.title != null && typeof config.title !== "string" || config.icon != null && typeof config.icon !== "string" || config.hide_scrollbar != null && typeof config.hide_scrollbar !== "boolean" || config.hide != null && (!Array.isArray(config.hide) || config.hide.some((field) => !FIELDS.includes(field)));
+    if (badTypes) {
+      throw new Error(translate(language, "common.invalid_option"));
     }
-    if (!validScrollIndicator(config)) {
-      throw new Error(translate(browserLanguage(), "common.invalid_scroll_indicator"));
+    if (config.layout === "station" && config.stations.length > 1) {
+      throw new Error(translate(language, "common.one_station"));
+    }
+    if (!validRows(config, LIST_MIN_ROWS)) {
+      throw new Error(translate(language, "common.invalid_rows").replace("{min}", String(LIST_MIN_ROWS)));
+    }
+    if (!validHeight(config, LIST_MIN_ROWS)) {
+      throw new Error(translate(language, "common.invalid_height").replace("{min}", String(rowsHeight(LIST_MIN_ROWS))));
+    }
+    if (!validListRows(config)) {
+      throw new Error(translate(language, "common.invalid_list_rows"));
     }
     this.config = { ...config };
+    if (this.kind() !== "line") {
+      this.closeTip();
+    }
+  }
+  kind() {
+    return this.config?.layout ?? "list";
+  }
+  shows(field) {
+    return !this.config?.hide?.includes(field);
+  }
+  /** The station's tiles the config shows, in their order, each with its name and its icon. */
+  tileFields() {
+    const tiles = [
+      ["road", "road_temperature", ICONS.road_temperature],
+      ["air", "air_temperature", ICONS.air_temperature],
+      ["road_surface", "road_surface", ICONS.road_surface],
+      ["wind", "wind", ICONS.wind],
+      ["precipitation", "precipitation", "wi:cloud"],
+      ["visibility", "visibility", ICONS.visibility]
+    ];
+    return tiles.filter(([, field]) => this.shows(field));
   }
   /**
-   * In a sections view the card takes a whole section by default, and is never lower than its minimum height. Below 9
-   * columns a station's name and values have too little room: at 6, a 320 px phone with a section background leaves the
-   * card 140 px.
+   * One station's rows, from what the config shows: three tiles to a line, so up to three tiles take one line and more
+   * take two, and the grade with its scale takes a row of its own. Without the grade the tiles are smaller, so that the
+   * card is a row lower.
+   */
+  stationRows() {
+    const count = this.tileFields().length;
+    const lines = count > 3 ? 2 : count > 0 ? 1 : 0;
+    return this.shows("grip") ? 2 + lines : Math.max(2, 1 + lines);
+  }
+  /** The configuration with the card's own default for the list's greatest height. */
+  sized() {
+    return this.config ? { ...this.config, list_rows: this.config.list_rows ?? DEFAULT_LIST_ROWS } : {};
+  }
+  getCardSize() {
+    switch (this.kind()) {
+      case "line":
+        return 1;
+      case "station":
+        return Math.ceil(rowsHeight(this.stationRows()) / 50);
+      default:
+        return cardSize(this.sized());
+    }
+  }
+  /**
+   * A whole section by default. Below 9 columns a station's name and values have too little room: at 6, a 320 px phone
+   * with a section background leaves the card 140 px. One station is always four rows, and the line one.
    */
   getGridOptions() {
-    return { columns: 12, rows: "auto", min_columns: 9, min_rows: gridMinRows(this.minimumHeight()) };
+    switch (this.kind()) {
+      case "line":
+        return { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 };
+      case "station": {
+        const rows = this.stationRows();
+        return { columns: 12, min_columns: 12, rows, min_rows: rows, max_rows: rows };
+      }
+      default: {
+        const rows = gridRows(this.config ?? {});
+        return { columns: 12, min_columns: 9, min_rows: LIST_MIN_ROWS, ...rows === void 0 ? {} : { rows } };
+      }
+    }
   }
   connectedCallback() {
     super.connectedCallback();
     if (this.hasUpdated) {
       this.requestUpdate();
     }
+    void document.fonts?.ready.then(() => this.measureSoon());
   }
   disconnectedCallback() {
     super.disconnectedCallback();
     this.resizes?.disconnect();
+    this.observed = void 0;
     cancelAnimationFrame(this.frame ?? 0);
-  }
-  getCardSize() {
-    const count = this.config ? stationsOf(this.config.stations).length : 1;
-    return heightCardSize(this.config ?? {}, count === 1 ? 4 : 1 + count, this.minimumHeight());
+    this.gestures.forEach((detector) => detector.dispose());
+    this.closeTip();
   }
   shouldUpdate(changed) {
     const previous = changed.get("hass");
-    if (changed.has("config") || changed.has("layout") || !this.config || !this.hass || !changed.has("hass") || !previous) {
+    if (!this.config || !this.hass || changed.size > 1 || !changed.has("hass") || !previous) {
       return true;
     }
     if (previous.entities !== this.hass.entities || previous.devices !== this.hass.devices) {
@@ -1388,269 +2535,69 @@ var RoadConditionsCard = class extends i4 {
     if (!this.hass || !this.config) {
       return A;
     }
-    const stations = stationsOf(this.config.stations);
-    const title = this.config.title;
-    const several = stations.length > 1;
-    return b2`
-            <ha-card class=${this.heightStyle() ? "held" : ""} style=${this.cardStyle()}>
-                ${title ? b2`<h1 class="card-title ${several ? "spare" : ""}" title=${title}>${title}</h1>` : A}
-                ${several ? b2`<div class="rows ${title ? "" : "spare-top"}">${stations.map((station) => this.row(station))}</div>` : this.station(stations[0])}
-            </ha-card>
-        `;
+    const stations = stationsOf(this.config.stations).map((config) => this.station(config));
+    switch (this.kind()) {
+      case "line":
+        return this.line(stations);
+      case "station":
+        return this.single(stations[0]);
+      default:
+        return this.list(stations);
+    }
   }
   updated() {
-    const card = this.renderRoot.querySelector("ha-card");
-    if (card && this.isConnected) {
-      this.resizes?.observe(card);
-      this.splitLines();
-      this.measureSoon();
+    const card = this.renderRoot.querySelector("ha-card") ?? void 0;
+    if (card !== this.observed) {
+      if (this.observed) this.resizes?.unobserve(this.observed);
+      if (card) this.resizes?.observe(card);
+      this.observed = card;
     }
+    this.fit();
+    this.measureSoon();
   }
-  measureSoon() {
-    cancelAnimationFrame(this.frame ?? 0);
-    this.frame = requestAnimationFrame(() => {
-      this.splitLines();
-      this.fillRows();
-    });
-  }
-  /**
-   * A part goes to a line of its own only when it doesn't fit beside the rest. A row keeps its grade beside its name and
-   * values while they fit there on one line, one station's values are laid out by `valueColumns`, and the meter shows
-   * its middle label while all three fit whole. Each is measured with its texts whole. Measuring never changes a
-   * height: each part is held to the height it is drawn at, or the card would change height for a moment, and whatever
-   * scrolls around it, the page or its own list, would scroll back up or gain a scrollbar that narrows what is measured.
-   */
-  splitLines() {
-    const card = this.renderRoot.querySelector("ha-card");
-    if (!card?.clientWidth) {
-      return;
-    }
-    const rows = [...card.querySelectorAll(":scope > .rows > .row")];
-    const labels = card.querySelector(".scale-labels");
-    const values = card.querySelector(".values");
-    const held = [...rows, labels, values].filter((part) => !!part);
-    const heights = held.map((part) => getComputedStyle(part).height);
-    held.forEach((part, index) => part.style.height = part.style.minHeight = heights[index]);
-    rows.forEach((row) => row.classList.remove("split"));
-    labels?.classList.remove("tight");
-    card.toggleAttribute("data-measuring", true);
-    const over = rows.map(overflows);
-    const scale2 = drawnScale(card);
-    const drawnWidth = (element) => element.getBoundingClientRect().width / scale2;
-    const cells = [...values?.children ?? []];
-    const widths = cells.map(drawnWidth);
-    const [start, middle, end] = [...labels?.children ?? []].map(drawnWidth);
-    const tight = !!labels && Math.max(start, end) > (drawnWidth(labels) - middle - 2 * px(getComputedStyle(labels).columnGap)) / 2;
-    card.toggleAttribute("data-measuring", false);
-    rows.forEach((row, index) => row.classList.toggle("split", over[index]));
-    labels?.classList.toggle("tight", tight);
-    if (values && cells.length) {
-      const room = drawnWidth(values);
-      const { columns, wide } = valueColumns(widths, room, px(getComputedStyle(values).columnGap));
-      values.style.setProperty("--value-columns", String(columns));
-      cells.forEach((value, index) => value.style.gridColumn = wide[index] ? "span 2" : "");
-    }
-    held.forEach((part) => part.style.height = part.style.minHeight = "");
-  }
-  /**
-   * In a sections view whose rows are left automatic, the card takes the whole rows its content needs, or the half rows
-   * with `row_step: half`, so the cards under it stay on the rows, up to the limit of a card that grows up to one. The
-   * room left over goes under one station's name,
-   * or under the title of several, or above them without one.
-   */
-  fillRows() {
-    const card = this.renderRoot.querySelector("ha-card");
-    if (!card || !card.clientWidth) {
-      return;
-    }
-    const limit = fillLimit(this.config ?? {}, this.layout, this.minimumHeight());
-    const held = !limit && Boolean(this.heightStyle());
-    if (!limit && !held) {
-      this.filled = 0;
-      this.spare = 0;
-      return;
-    }
-    const parts = card.querySelectorAll(
-      ":scope > .card-title, :scope > .name, :scope > .station > *, :scope > .rows > .row"
-    );
-    const last = parts[parts.length - 1];
-    if (!last) {
-      return;
-    }
-    const style = getComputedStyle(card);
-    const scale2 = drawnScale(card);
-    let content = (last.getBoundingClientRect().bottom - card.getBoundingClientRect().top) / scale2 + (card.querySelector(":scope > .rows")?.scrollTop ?? 0) + px(getComputedStyle(last).marginBottom) + px(style.paddingBottom) + px(style.borderBottomWidth);
-    const below = card.querySelector(".spare");
-    const above = card.querySelector(".spare-top");
-    content -= (below ? px(getComputedStyle(below).paddingBottom) : 0) + (above ? px(getComputedStyle(above).paddingTop) : 0);
-    if (held) {
-      this.filled = 0;
-      this.spare = heldSpare(card.getBoundingClientRect().height / scale2, content);
-      return;
-    }
-    const filled = filledHeight(content, this.config ?? {}, limit);
-    this.filled = filled;
-    this.spare = spareRoom(filled, content);
-  }
-  /**
-   * The card's inline style: the height it is held to, or the rows it fills up to any limit, with their spare room. Above
-   * several stations with no title over them only the upper half of it goes, as the rows are centred.
-   */
-  cardStyle() {
-    const style = filledStyle(this.config ?? {}, this.layout, this.minimumHeight(), this.filled);
-    const centred = !this.config?.title && stationsOf(this.config?.stations ?? []).length > 1;
-    const spare = centred ? Math.floor(this.spare / 2) : this.spare;
-    return spare ? [style, `--spare: ${spare}px`].filter(Boolean).join("; ") : style;
-  }
-  /**
-   * The whole card for one station: its name, and under it the grade on its scale, the values in a grid and a warning
-   * when there is one, which is the part that scrolls when the card is held to a height.
-   */
-  station(station) {
+  // ---- What a station shows ----
+  station(config) {
     const hass = this.hass;
-    const sensors = this.sensors(station.device);
-    const name = stationName(hass, station);
-    const head = b2`<div class="name spare" title=${name}>${name}</div>`;
-    if (Object.keys(sensors).length === 0) {
-      return b2`${head}
-                <div class="station"><div class="message">${this.text("common.no_station")}</div></div>`;
-    }
-    const condition = reading(hass, sensors.grip_condition);
-    const grip = reading(hass, sensors.grip);
-    const warning = reading(hass, sensors.road_warning);
-    const values = this.values(sensors);
-    if (!condition && values.length === 0 && !warning) {
-      return b2`${head}
-                <div class="station"><div class="message">${this.text("common.no_readings")}</div></div>`;
-    }
-    return b2`
-            ${head}
-            <div class="station">
-                ${condition ? b2`
-                              <button class="grade" @click=${() => this.moreInfo(condition.entity_id)}>
-                                  <span class="grade-text" title=${this.format(condition)}>${this.format(condition)}</span>
-                                  ${grip ? b2`<span class="grip">${this.format(grip)}</span>` : A}
-                              </button>
-                              ${this.scale(condition.state, "large")}
-                              <div class="scale-labels" aria-hidden="true">
-                                  <span title=${this.text("scale.very_slippery")}>${this.text("scale.very_slippery")}</span
-                                  ><span title=${this.text("scale.winter")}>${this.text("scale.winter")}</span
-                                  ><span title=${this.text("scale.good")}>${this.text("scale.good")}</span>
-                              </div>
-                          ` : A}
-                ${values.length ? b2`<div class="values ${condition ? "divided" : ""}">
-                              ${values.map(
-      (value) => b2`
-                                      <button
-                                          class="value ${value.key} ${value.notable ? "notable" : ""}"
-                                          title="${value.label}"
-                                          aria-label="${value.spoken}"
-                                          @click=${() => this.moreInfo(value.entity)}
-                                      >
-                                          ${this.icon(value.icon)} ${value.text ? b2`<span>${value.text}</span>` : A}
-                                      </button>
-                                  `
-    )}
-                          </div>` : A}
-                ${warning && warning.state !== "ok" ? b2`<button class="warning" @click=${() => this.moreInfo(warning.entity_id)}>
-                              ${this.icon(ICONS.road_warning)}
-                              <span>${this.text("labels.road_warning")}: ${this.format(warning)}</span>
-                          </button>` : A}
-            </div>
-        `;
-  }
-  /** One station as a row: its name and main values on the left, the grade and a small scale on the right. */
-  row(station) {
-    const hass = this.hass;
-    const sensors = this.sensors(station.device);
-    const name = stationName(hass, station);
-    const condition = reading(hass, sensors.grip_condition);
-    const grip = reading(hass, sensors.grip);
-    const summary = this.values(sensors).filter(
-      (value) => value.notable || ["road_temperature", "road_surface", "wind"].includes(value.key)
-    );
+    const sensors = this.sensors(config.device);
+    const name = stationName(hass, config);
+    const condition = this.shows("grip") ? reading(hass, sensors.grip_condition) : void 0;
+    const grip = this.shows("grip") ? reading(hass, sensors.grip) : void 0;
+    const warningState = this.shows("road_warning") ? reading(hass, sensors.road_warning) : void 0;
+    const warning = warningState && warningState.state !== "ok" ? this.value("road_warning", warningState, ICONS.road_warning, true) : void 0;
+    const values = this.values(sensors).filter((value) => this.shows(value.key));
     let message;
     if (Object.keys(sensors).length === 0) {
       message = this.text("common.no_station");
-    } else if (summary.length === 0 && !condition) {
+    } else if (!condition && !warningState && values.length === 0) {
       message = this.text("common.no_readings");
     }
-    const values = message ?? summary.map((value) => value.spoken).join(", ");
-    const content = b2`
-            <span class="row-text">
-                <span class="row-name" title=${name}>${name}</span>
-                <span class="row-values" title=${values}>
-                    ${message ? message : summary.map(
-      (value) => b2`<span class="row-value ${value.notable ? "notable" : ""}" title="${value.label}"
-                                          >${this.icon(value.icon)}${value.text}</span
-                                      >`
-    )}
-                </span>
-            </span>
-            ${condition ? b2`<span class="row-grade">
-                          <span class="row-condition"
-                              ><span class="row-condition-text" title=${this.format(condition)}>${this.format(condition)}</span
-                              >${grip ? b2` <span class="grip">${this.format(grip)}</span>` : A}</span
-                          >
-                          ${this.scale(condition.state, "small")}
-                      </span>` : A}
-        `;
-    const target = sensors.grip_condition ?? sensors.road_temperature;
-    if (!target) {
-      return b2`<div class="row">${content}</div>`;
-    }
-    const spoken = [name, ...summary.map((value) => value.spoken)];
-    if (condition) {
-      spoken.push(grip ? `${this.format(condition)} ${this.format(grip)}` : this.format(condition));
-    }
-    return b2`<button class="row" aria-label=${spoken.join(", ")} @click=${() => this.moreInfo(target)}>${content}</button>`;
+    return { config, name, sensors, condition, grip, warning, values, message };
   }
-  heightStyle() {
-    return heightStyle(this.config ?? {}, this.layout, this.minimumHeight());
-  }
-  /**
-   * The lowest the card is held to, in pixels: its padding and border, the title when it has one, and for one station its
-   * name, the grade, the scale and the first line of values, a half-row step each, for several the first station's row.
-   * A row is three steps when its grade goes under its values, and the minimum is for the narrowest its columns get.
-   * Held, the texts above the values keep to one line, so this holds at any width.
-   */
-  minimumHeight() {
-    const one = this.config ? stationsOf(this.config.stations).length === 1 : true;
-    return FRAME_PX + ((this.config?.title ? 1 : 0) + (one ? 4 : 3)) * STEP_PX;
-  }
-  scale(condition, size) {
-    return b2`<div class="scale ${size}" aria-hidden="true">
-            ${scale(condition).map((part) => b2`<span class="part grip-${part.condition} ${part.lit ? "lit" : ""}"></span>`)}
-        </div>`;
-  }
-  /** A Weather Icons glyph drawn inline ("wi:rain"), or a Material Design Icon through Home Assistant. */
-  icon(name) {
-    if (name.startsWith("wi:")) {
-      return b2`<svg class="icon" data-icon=${name} viewBox="0 0 30 30" aria-hidden="true">
-                ${w`<path d=${WEATHER_ICONS[name.slice(3)] ?? ""}></path>`}
-            </svg>`;
-    }
-    return b2`<ha-icon class="icon" data-icon=${name} icon=${name}></ha-icon>`;
+  value(key, entity, icon, notable = false, text = this.format(entity)) {
+    const label = this.text(`labels.${key}`);
+    return { key, icon, label, text, spoken: `${label} ${text}`, entity: entity.entity_id, notable };
   }
   /** The station's values in the order they are shown, leaving out what it doesn't measure. */
   values(sensors) {
     const hass = this.hass;
     const values = [];
-    const add = (key, entity, icon, text) => {
-      if (entity) {
-        const label = this.text(`labels.${key}`);
-        values.push({ key, icon, label, text, spoken: `${label} ${text}`, entity: entity.entity_id });
-      }
-    };
     for (const key of ["road_temperature", "air_temperature", "road_surface"]) {
       const entity = reading(hass, sensors[key]);
-      add(key, entity, ICONS[key], entity ? this.format(entity) : "");
+      if (entity) {
+        values.push(this.value(key, entity, ICONS[key]));
+      }
     }
     const speed = reading(hass, sensors.wind_speed);
     if (speed) {
-      const gusts = reading(hass, sensors.wind_gusts);
-      const extra = gusts && showGusts(speed, gusts) ? ` (${this.format(gusts)})` : "";
-      add("wind", speed, ICONS.wind, `${this.format(speed)}${extra}`);
+      const gustsEntity = reading(hass, sensors.wind_gusts);
+      const gusts = gustsEntity && showGusts(speed, gustsEntity) ? this.format(gustsEntity) : void 0;
+      const unit = speed.attributes.unit_of_measurement === gustsEntity?.attributes.unit_of_measurement ? speed.attributes.unit_of_measurement : void 0;
+      const shown = this.format(speed);
+      const wind = this.value("wind", speed, ICONS.wind, false, windText(shown, gusts, unit));
+      if (gusts) {
+        wind.parts = [shown, gusts];
+      }
+      values.push(wind);
     }
     const code = reading(hass, sensors.precipitation);
     const type = reading(hass, sensors.precipitation_type);
@@ -1676,9 +2623,408 @@ var RoadConditionsCard = class extends i4 {
       });
     }
     const visibility = reading(hass, sensors.visibility);
-    add("visibility", visibility, ICONS.visibility, visibility ? this.format(visibility) : "");
+    if (visibility) {
+      values.push(this.value("visibility", visibility, ICONS.visibility));
+    }
     return values;
   }
+  find(station, key) {
+    return station.values.find((value) => value.key === key);
+  }
+  // ---- The list ----
+  /** The card's title, or none for a title of only spaces. */
+  titleText() {
+    return (this.config?.title ?? "").trim();
+  }
+  list(stations) {
+    const config = this.config;
+    const held = heightStyle(config, this.layout) !== "";
+    const classes = ["full", held ? "held" : "follows", this.narrow && "narrow"].filter(Boolean).join(" ");
+    const lines = 1 + this.rowLines().filter(Boolean).length;
+    const least = 20 * lines + 2 * (lines - 1) + 12;
+    const style = [heightStyle(config, this.layout) || `--road-list: ${listHeight(this.sized())}px`, `--road-row: ${least}px`].join(
+      "; "
+    );
+    const title = this.titleText();
+    const icon = config.icon;
+    return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>
+            ${title || icon ? b2`<div class="look-header">
+                          ${icon ? b2`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : A}
+                          <div class="look-title" title=${title}>${title}</div>
+                      </div>` : A}
+            <div class="list look-scroll ${title || icon ? "" : "headless"}">${stations.map((station) => this.row(station))}</div>
+        </ha-card>`;
+  }
+  /**
+   * A station as a row of three lines: its name and grade, then its road weather warning, road temperature and surface,
+   * then its wind and any freezing or heavy precipitation, with the small scale at the end. A value that doesn't fit
+   * goes whole, as `fit` measures, so the whole of them is the second and third lines' tooltip.
+   */
+  row(station) {
+    const second = station.message ? [] : [station.warning, this.find(station, "road_temperature"), this.find(station, "road_surface")].filter(
+      (value) => !!value
+    );
+    const precip = this.find(station, "precipitation");
+    const third = station.message ? [] : [this.find(station, "wind"), precip?.notable ? precip : void 0].filter((value) => !!value);
+    const spoken = [
+      station.name,
+      this.gradeText(station),
+      ...second.map((value) => value.spoken),
+      ...third.map((value) => value.spoken)
+    ].filter(Boolean).join(", ");
+    const [hasSecond, hasThird] = this.rowLines();
+    const message = station.message ? b2`<span class="row-message" title=${station.message}>${station.message}</span>` : void 0;
+    const content = b2`
+            <span class="ln first">
+                <span class="row-name" title=${station.name}>${station.name}</span>
+                ${this.grade(station)}
+            </span>
+            ${hasSecond ? b2`<span class="ln">
+                          ${message ?? b2`<span class="vals" title=${second.map((value) => value.spoken).join(", ")}>${second.map((value) => this.inline(value))}</span>`}
+                      </span>` : A}
+            ${hasThird ? b2`<span class="ln">
+                          ${message && !hasSecond ? message : b2`<span class="vals" title=${third.map((value) => value.spoken).join(", ")}
+                                        >${third.map((value) => this.inline(value))}</span
+                                    >`}
+                          ${station.condition ? this.scale(station.condition.state, "small") : A}
+                      </span>` : A}
+        `;
+    const target = station.sensors.grip_condition ?? station.sensors.road_temperature;
+    if (!target || !this.answers()) {
+      return b2`<div class="row">${content}</div>`;
+    }
+    const gestures = this.gesturesFor(target);
+    return b2`<button
+            class="row"
+            aria-label=${spoken}
+            @pointerdown=${(event) => gestures.pointerDown(event)}
+            @pointerup=${() => gestures.pointerUp()}
+            @pointercancel=${() => gestures.pointerUp()}
+            @pointerleave=${() => gestures.pointerUp()}
+            @click=${() => gestures.click()}
+        >
+            ${content}
+        </button>`;
+  }
+  /**
+   * Which of a row's second and third lines the config leaves anything on. A row is 76 to 88 px with all three lines,
+   * and 22 px less for each line it goes without.
+   */
+  rowLines() {
+    return [
+      this.shows("road_warning") || this.shows("road_temperature") || this.shows("road_surface"),
+      this.shows("wind") || this.shows("precipitation") || this.shows("grip")
+    ];
+  }
+  inline(value) {
+    return b2`<span class="val ${value.notable ? "notable" : ""}" title=${value.label}>${this.icon(value.icon)}${value.text}</span>`;
+  }
+  /** The grade in its colour and the grip after it. A station without a grip reading has neither. */
+  grade(station) {
+    if (!station.condition) {
+      return A;
+    }
+    const text = this.format(station.condition);
+    return b2`<span class="row-grade grip-${station.condition.state}" title=${text}
+            ><span class="grade-word">${text}</span
+            >${station.grip ? b2`<span class="grip">${this.format(station.grip)}</span>` : A}</span
+        >`;
+  }
+  gradeText(station) {
+    if (!station.condition) {
+      return "";
+    }
+    return station.grip ? `${this.format(station.condition)} ${this.format(station.grip)}` : this.format(station.condition);
+  }
+  /** Whether a row does anything: a tap by default, or a hold or double tap the card has an action for. */
+  answers() {
+    const config = this.config;
+    const acts = (action) => action !== void 0 && action.action !== "none";
+    return isTappable(config) || acts(config.hold_action) || acts(config.double_tap_action);
+  }
+  gesturesFor(entity) {
+    let detector = this.gestures.get(entity);
+    if (!detector) {
+      detector = new GestureDetector(
+        () => this.config,
+        (gesture) => this.act(entity, gesture)
+      );
+      this.gestures.set(entity, detector);
+    }
+    return detector;
+  }
+  act(entity, gesture) {
+    const { tap_action, hold_action, double_tap_action } = this.config ?? {};
+    this.dispatchEvent(
+      new CustomEvent("hass-action", {
+        detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
+        bubbles: true,
+        composed: true
+      })
+    );
+  }
+  // ---- One station ----
+  /**
+   * One station's card, its rows from what the config shows (`stationRows`): its name with its road weather warning, the
+   * grade on the scale, and the tiles, a dash in a tile with no reading. Each tile opens its sensor.
+   */
+  single(station) {
+    const tone = station.condition ? `--look-state: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
+    const style = `height: ${rowsHeight(this.stationRows())}px`;
+    const classes = ["station", this.narrow && "narrow", !this.shows("grip") && "compact"].filter(Boolean).join(" ");
+    const header = b2`<div class="look-header">
+            <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
+            <div class="look-title" title=${station.name}>${station.name}</div>
+            ${station.warning ? b2`<button class="pill warn" title=${station.warning.spoken} @click=${() => this.moreInfo(station.warning?.entity)}>
+                          <ha-icon icon=${ICONS.road_warning}></ha-icon>${station.warning.text}
+                      </button>` : A}
+        </div>`;
+    if (station.message) {
+      return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>
+                ${header}
+                <div class="message">${station.message}</div>
+            </ha-card>`;
+    }
+    const condition = station.condition;
+    const tiles = this.tileFields();
+    return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>
+            ${header}
+            ${condition ? b2`<div class="gauge">
+                          <button class="grade grip-${condition.state}" @click=${() => this.moreInfo(condition.entity_id)}>
+                              <span class="grade-word" title=${this.format(condition)}>${this.format(condition)}</span>
+                              ${station.grip ? b2`<span class="grip">${this.format(station.grip)}</span>` : A}
+                          </button>
+                          ${this.scale(condition.state, "large")}
+                      </div>` : A}
+            ${tiles.length > 0 ? b2`<div class="tiles count-${tiles.length}">
+                          ${tiles.map(([name, field, icon]) => this.tile(name, icon, this.find(station, field)))}
+                      </div>` : A}
+        </ha-card>`;
+  }
+  tile(name, icon, value) {
+    const label = name === "road" || name === "air" ? this.text(`tiles.${name}`) : this.text(`labels.${name}`);
+    const head = b2`<span class="tile-name">${this.icon(value?.icon ?? icon)}<span>${label}</span></span>`;
+    if (!value) {
+      return b2`<div class="tile none">${head}<span class="tile-value">–</span></div>`;
+    }
+    let shown;
+    if (value.parts) {
+      shown = b2`<span class="tile-value wind">
+                <span class="one">${value.text}</span>
+                <span class="two"
+                    ><span>${value.parts[0]}</span
+                    ><span class="gusts" title=${this.text("labels.gusts")}>${value.parts[1]}${this.icon(ICONS.gusts)}</span></span
+                >
+            </span>`;
+    } else if (name === "road_surface" || name === "precipitation") {
+      shown = b2`<span class="tile-value text ${value.notable ? "notable" : ""}"
+                ><span class="text-icon">${this.icon(value.icon)}</span>${value.text}<span class="measure" aria-hidden="true"
+                    >${value.text}</span
+                ></span
+            >`;
+    } else {
+      shown = b2`<span class="tile-value ${value.notable ? "notable" : ""}">${value.text}</span>`;
+    }
+    return b2`<button
+            class="tile ${name}"
+            title=${value.label}
+            aria-label=${value.spoken}
+            @click=${() => this.moreInfo(value.entity)}
+        >
+            ${head}${shown}
+        </button>`;
+  }
+  // ---- The line ----
+  /**
+   * One row: the station with the least grip by name, with its grade, its road temperature and how many stations have
+   * a road weather warning at the right. The disc is in its grade's colour. The rest opens a popup of every station.
+   */
+  line(stations) {
+    const least = leastGrip(stations.map((station2) => station2.condition?.state));
+    const station = stations[Math.max(least, 0)];
+    const tone = station.condition ? `--look-state: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
+    const warned = stations.filter((item) => item.warning).length;
+    const temperature = this.find(station, "road_temperature");
+    const warnings = this.text(warned === 1 ? "line.warnings_one" : "line.warnings_other").replace("{count}", String(warned));
+    const parts = [
+      station.condition ? b2`<span class="line-grade grip-${station.condition.state}">${this.format(station.condition)}</span>` : void 0,
+      temperature ? b2`<span class="line-part" title=${temperature.label}>${temperature.text}</span>` : void 0,
+      warned ? b2`<span class="line-part notable" title=${warnings}>${this.icon(ICONS.road_warning)}${warned}</span>` : void 0
+    ].filter((part) => part !== void 0);
+    const spoken = [station.name, this.gradeText(station), temperature?.spoken, warned ? warnings : ""].filter(Boolean).join(", ");
+    return b2`<ha-card class="line" lang=${this.textLanguage()}>
+            <div class="look-line">
+                <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
+                <span class="look-line-main" title=${station.name}>${station.name}</span>
+                <button
+                    class="line-tip-target ${this.tip === "pinned" ? "open" : ""}"
+                    aria-expanded=${this.tip === "pinned" ? "true" : "false"}
+                    aria-label=${spoken}
+                    @pointerenter=${() => !this.tip && (this.tip = "shown")}
+                    @pointerleave=${() => this.tip === "shown" && (this.tip = void 0)}
+                    @focus=${(event) => event.target.matches(":focus-visible") && !this.tip && (this.tip = "shown")}
+                    @blur=${() => this.tip === "shown" && (this.tip = void 0)}
+                    @click=${this.tipClick}
+                >
+                    <span class="line-rest"
+                        >${parts.map((part, index) => b2`${index ? b2`<span class="sep">·</span>` : A}${part}`)}</span
+                    >
+                </button>
+                ${this.tipBox(stations)}
+            </div>
+        </ha-card>`;
+  }
+  /** The line's popup: a block for every station, its name, grade, road temperature and wind, and its warning as a panel. */
+  tipBox(stations) {
+    return b2`<div class="tip ${this.tip ?? ""} ${this.tipAbove ? "above" : ""}" ?hidden=${!this.tip} role="tooltip">
+            <div class="tip-in look-scroll">
+                ${stations.map((station) => {
+      const facts = station.message ? [station.message] : [
+        this.gradeText(station),
+        this.find(station, "road_temperature")?.spoken,
+        this.find(station, "wind")?.spoken
+      ].filter(Boolean);
+      const tone = station.condition ? `color: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
+      return b2`<div class="tip-block">
+                        <div class="tip-title"><ha-icon icon=${ICONS.station} style=${tone}></ha-icon><span>${station.name}</span></div>
+                        <div class="tip-text">${facts.join(" \xB7 ")}</div>
+                        ${station.warning ? b2`<div class="tip-panel"><ha-icon icon=${ICONS.road_warning}></ha-icon>${station.warning.spoken}</div>` : A}
+                    </div>`;
+    })}
+            </div>
+        </div>`;
+  }
+  closeTip() {
+    this.tip = void 0;
+    document.removeEventListener("click", this.outsideClick, true);
+  }
+  /**
+   * The popup under the line, or over it where the window has no room below and more above. It is never taller than the
+   * room on its side, and scrolls past that, so it stays inside the window.
+   */
+  placeTip(card) {
+    const tip = card.querySelector(".tip");
+    const inner = tip?.querySelector(".tip-in");
+    if (!tip || !inner || !this.tip) {
+      return;
+    }
+    const box = card.getBoundingClientRect();
+    const below = window.innerHeight - box.bottom - TIP_GAP_PX - TIP_EDGE_PX;
+    const over = box.top - TIP_GAP_PX - TIP_EDGE_PX;
+    const frame = tip.offsetHeight - inner.clientHeight;
+    const above = inner.scrollHeight + frame > below && over > below;
+    inner.style.maxHeight = `${Math.max((above ? over : below) - frame, TIP_LEAST_PX)}px`;
+    markBar(this, inner);
+    if (above !== this.tipAbove) {
+      this.tipAbove = above;
+    }
+  }
+  // ---- Parts ----
+  scale(condition, size) {
+    return b2`<div class="scale ${size}" aria-hidden="true">
+            ${scale(condition).map((part) => b2`<span class="part grip-${part.condition} ${part.lit ? "lit" : ""}"></span>`)}
+        </div>`;
+  }
+  /** A Weather Icons glyph drawn inline ("wi:rain"), or a Material Design Icon through Home Assistant. */
+  icon(name) {
+    if (name.startsWith("wi:")) {
+      return b2`<svg class="icon" data-icon=${name} viewBox="0 0 30 30" aria-hidden="true">
+                ${w`<path d=${WEATHER_ICONS[name.slice(3)] ?? ""}></path>`}
+            </svg>`;
+    }
+    return b2`<ha-icon class="icon" data-icon=${name} icon=${name}></ha-icon>`;
+  }
+  // ---- Measuring ----
+  /** Measured after every render and every change in the card's size, on the next frame and once however often it is asked. */
+  measureSoon() {
+    cancelAnimationFrame(this.frame ?? 0);
+    this.frame = requestAnimationFrame(() => {
+      const card = this.renderRoot.querySelector("ha-card");
+      const width = card?.offsetWidth ?? 0;
+      if (!card || width === 0) {
+        return;
+      }
+      if (this.kind() !== "line" && width < NARROW_PX !== this.narrow) {
+        this.narrow = !this.narrow;
+        return;
+      }
+      this.fit();
+      if (this.kind() === "line") {
+        this.placeTip(card);
+      } else if (this.kind() === "list") {
+        markBar(this, card.querySelector(".look-scroll"));
+        this.fillRows(card);
+      }
+    });
+  }
+  /**
+   * Everything that gives way where it doesn't fit, each measured laid out as it would be with room enough: a row's
+   * values, the first that doesn't fit cut short while enough of it shows and the rest gone, the wind's tile on two
+   * lines, and the road surface's and precipitation's on two, or on three without their tile's name. None of it changes a height.
+   */
+  fit() {
+    const root = this.renderRoot;
+    root.querySelectorAll(".vals").forEach((vals) => {
+      const values = [...vals.children];
+      values.forEach((value) => value.classList.remove("cut", "gone"));
+      const end = vals.getBoundingClientRect().right;
+      let over = false;
+      for (const value of values) {
+        if (over) {
+          value.classList.add("gone");
+          continue;
+        }
+        const box = value.getBoundingClientRect();
+        if (box.right <= end + SLACK_PX) {
+          continue;
+        }
+        over = true;
+        value.classList.add(end - box.left >= LEAST_CUT_PX ? "cut" : "gone");
+      }
+    });
+    root.querySelectorAll(".tile-value.wind").forEach((wind) => {
+      const one = wind.querySelector(".one");
+      wind.classList.toggle("split", !!one && cut(one));
+    });
+    root.querySelectorAll(".tile-value.text").forEach((text) => {
+      const tile = text.closest(".tile");
+      const measure = text.querySelector(".measure");
+      text.classList.remove("split");
+      tile?.classList.remove("bare");
+      if (!measure || text.scrollWidth <= text.clientWidth + SLACK_PX) {
+        return;
+      }
+      text.classList.add("split");
+      const lines = Math.round(measure.offsetHeight / px(getComputedStyle(measure).lineHeight));
+      tile?.classList.toggle("bare", lines > 2);
+    });
+  }
+  /**
+   * Following its content in a sections view, the card ends on a whole row, so the cards under it stay on the rows. What
+   * that leaves over goes to a list that scrolls, and otherwise is under the list.
+   */
+  fillRows(card) {
+    const list = card.querySelector(":scope > .list");
+    if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "" || !list) {
+      card.style.minHeight = "";
+      list?.style.removeProperty("max-height");
+      return;
+    }
+    card.style.minHeight = "";
+    list.style.removeProperty("max-height");
+    list.classList.add("measuring");
+    const box = card.getBoundingClientRect();
+    const style = getComputedStyle(card);
+    const foot = px(style.paddingBottom) + px(style.borderBottomWidth);
+    const listBox = list.getBoundingClientRect();
+    const tall = list.scrollHeight > list.clientHeight ? list.scrollHeight : listBox.height;
+    const rest2 = listBox.top - box.top + foot;
+    const fill = filledHeights(rest2, tall, listHeight(this.sized()));
+    list.classList.remove("measuring");
+    card.style.minHeight = `${fill.card}px`;
+    list.style.maxHeight = `${fill.list ?? fill.card - rest2}px`;
+  }
+  // ---- Texts ----
   /** A state as Home Assistant shows it, in the user's language and with its unit. */
   format(entity) {
     return this.hass.formatEntityState(entity);
@@ -1694,466 +3040,13 @@ var RoadConditionsCard = class extends i4 {
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
   }
+  /** The language the card's texts are in: the viewer's when the card has it, otherwise English, which it falls back to. */
+  textLanguage() {
+    const code = this.language().split(/[-_]/)[0].toLowerCase();
+    return LANGUAGE_CODES.includes(code) ? code : "en";
+  }
   static get styles() {
-    return [
-      i`
-                /*
-                 * Every part is a whole number of half-row steps, 32 px, and the padding and the border make up the 24 px that
-                 * leave the card on the rows of a sections view: k rows are 64k − 8 px. A heading or a row's text that wraps
-                 * adds a step a line, while a value or the warning that wraps keeps its lines together instead.
-                 */
-                ha-card {
-                    /* ha-card's own transition covers every property, so a change in the rows filled would animate. */
-                    transition: none;
-                    padding: 11px 16px;
-                    font-variant-numeric: tabular-nums;
-                    --road-very-slippery: var(--road-conditions-very-slippery-color, var(--error-color, #db4437));
-                    --road-slippery: var(--road-conditions-slippery-color, #f4511e);
-                    --road-fair-winter: var(--road-conditions-fair-winter-color, #fb8c00);
-                    --road-good-winter: var(--road-conditions-good-winter-color, #ffb300);
-                    --road-fair: var(--road-conditions-fair-color, #9ccc65);
-                    --road-good: var(--road-conditions-good-color, var(--success-color, #43a047));
-                }
-
-                button {
-                    font: inherit;
-                    color: inherit;
-                    background: none;
-                    border: none;
-                    padding: 0;
-                    margin: 0;
-                    text-align: inherit;
-                    cursor: pointer;
-                }
-
-                .card-title {
-                    margin: 0;
-                    font-size: var(--ha-card-header-font-size, 24px);
-                    font-weight: var(--ha-font-weight-normal, 400);
-                    line-height: 32px;
-                    overflow-wrap: anywhere;
-                }
-
-                .name {
-                    font-size: 16px;
-                    font-weight: var(--ha-font-weight-medium, 500);
-                    line-height: 32px;
-                    overflow-wrap: anywhere;
-                }
-
-                /* The room left over, under the name or the title, or its upper half above the rows without a title. Padding,
-                   not a margin, which would collapse into its neighbour's. */
-                .spare {
-                    padding-bottom: var(--spare, 0px);
-                }
-
-                .spare-top {
-                    padding-top: var(--spare, 0px);
-                }
-
-                /* Held to a height, the texts above what scrolls keep to one line, so the card's least height holds. */
-                ha-card.held .card-title,
-                ha-card.held .name,
-                ha-card.held .grade-text,
-                ha-card.held .row-name,
-                ha-card.held .row-values {
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                .message {
-                    line-height: 32px;
-                    color: var(--secondary-text-color);
-                }
-
-                .grip-very_slippery {
-                    color: var(--road-very-slippery);
-                }
-                .grip-slippery {
-                    color: var(--road-slippery);
-                }
-                .grip-fair_winter {
-                    color: var(--road-fair-winter);
-                }
-                .grip-good_winter {
-                    color: var(--road-good-winter);
-                }
-                .grip-fair {
-                    color: var(--road-fair);
-                }
-                .grip-good {
-                    color: var(--road-good);
-                }
-
-                /*
-                 * One step, or two when the grip doesn't fit beside the grade and takes a line of its own. Centred, not on
-                 * their baselines, as aligning the baselines of two font sizes in lines of 32 px makes the line 34.
-                 */
-                .grade {
-                    display: flex;
-                    flex-wrap: wrap;
-                    justify-content: space-between;
-                    align-items: center;
-                    column-gap: 12px;
-                    width: 100%;
-                    line-height: 32px;
-                }
-
-                ha-card.held .grade {
-                    flex-wrap: nowrap;
-                }
-
-                .grade-text {
-                    min-width: 0;
-                    font-size: 20px;
-                    font-weight: var(--ha-font-weight-medium, 500);
-                }
-
-                /* "0,22 µ" stays whole on its line. */
-                .grip {
-                    color: var(--primary-text-color);
-                    white-space: nowrap;
-                }
-
-                .grade .grip {
-                    font-size: 16px;
-                }
-
-                /* The scale is six parts, faint in the colours of their conditions, lit up to the one the road is in. */
-                .scale {
-                    display: grid;
-                    grid-template-columns: repeat(6, minmax(0, 1fr));
-                    gap: 3px;
-                }
-
-                .scale.large .part {
-                    height: 8px;
-                }
-
-                .scale.small {
-                    width: 72px;
-                    gap: 2px;
-                }
-
-                .scale.small .part {
-                    height: 4px;
-                }
-
-                .part {
-                    background: currentColor;
-                    opacity: 0.25;
-                }
-
-                .part.lit {
-                    opacity: 1;
-                }
-
-                .scale.large .part:first-child {
-                    border-start-start-radius: 4px;
-                    border-end-start-radius: 4px;
-                }
-
-                .scale.large .part:last-child {
-                    border-start-end-radius: 4px;
-                    border-end-end-radius: 4px;
-                }
-
-                /*
-                 * Equal side columns keep the middle label on the meter's middle gap, however long the outer ones are. The scale
-                 * and its labels are one step, so the labels keep to one line.
-                 */
-                .scale-labels {
-                    display: grid;
-                    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-                    gap: 8px;
-                    margin: 6px 0 4px;
-                    font-size: 11px;
-                    line-height: 14px;
-                    color: var(--secondary-text-color);
-                }
-
-                .scale-labels span {
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                .scale-labels span:last-child {
-                    text-align: end;
-                }
-
-                /* When the ends don't fit whole beside it, the middle label goes. */
-                .scale-labels.tight {
-                    grid-template-columns: repeat(2, minmax(0, 1fr));
-                }
-
-                .scale-labels.tight span:nth-child(2) {
-                    display: none;
-                }
-
-                /* The values flow into columns of a step a line, a long one across two, as splitLines works out from their
-                   widths, so a value the station lacks leaves no gap. */
-                .values {
-                    display: grid;
-                    grid-template-columns: repeat(var(--value-columns, 3), minmax(0, 1fr));
-                    column-gap: 8px;
-                }
-
-                /* A line drawn over the values, not a border, which would take a pixel off the step. */
-                .values.divided {
-                    background: linear-gradient(var(--divider-color), var(--divider-color)) top / 100% 1px no-repeat;
-                }
-
-                /*
-                 * A step tall on one line. A value that wraps, only when wider than the whole card, keeps its lines together at
-                 * 20 px, so it reads as one value, and leaves the step: the card still ends on whole rows, as it measures where
-                 * its content ends.
-                 */
-                .value {
-                    display: flex;
-                    align-items: center;
-                    gap: 4px;
-                    min-width: 0;
-                    min-height: 32px;
-                    font-size: 15px;
-                    line-height: 20px;
-                }
-
-                .icon {
-                    flex: 0 0 auto;
-                    width: 20px;
-                    height: 20px;
-                    --mdc-icon-size: 20px;
-                    color: var(--state-icon-color, var(--secondary-text-color));
-                }
-
-                /* A flex box, as Home Assistant's icon inside it is inline and would sit in the 32 px line of the text beside it,
-                   drawn below its box. */
-                ha-icon.icon {
-                    display: flex;
-                }
-
-                /* Weather Icons leave a wide margin inside their canvas, so they are drawn larger to match. */
-                svg.icon {
-                    width: 26px;
-                    height: 26px;
-                    margin: -3px;
-                    fill: currentColor;
-                }
-
-                /* A value too long for the whole card wraps rather than being cut. */
-                .value span {
-                    min-width: 0;
-                    overflow-wrap: anywhere;
-                }
-
-                /* Freezing or heavy precipitation matters at a glance. */
-                .notable,
-                .notable .icon {
-                    color: var(--warning-color, #ffa600);
-                }
-
-                /* As a value: a step on one line, its lines kept together when it wraps. */
-                .warning {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                    min-height: 32px;
-                    font-size: 14px;
-                    line-height: 20px;
-                    color: var(--warning-color, #ffa600);
-                }
-
-                .warning .icon {
-                    color: inherit;
-                }
-
-                .rows {
-                    display: flex;
-                    flex-direction: column;
-                }
-
-                /* Held to a height, by its height mode or a sections view's rows, the card is a column in which only the station's
-                   view scrolls, under the title and the station's name, or the list of stations under the title. */
-                ha-card.held {
-                    box-sizing: border-box;
-                    display: flex;
-                    flex-direction: column;
-                    overflow: clip;
-                }
-
-                ha-card.held > * {
-                    flex: none;
-                }
-
-                /*
-                 * It clips at its padding box, so it reaches 4 px out on every side, where the focus rings are drawn: over the
-                 * card's padding at the sides and the bottom, and at the top over the room under the title's or the station's
-                 * name's text in its line, or over the card's padding, where nothing takes a tap.
-                 */
-                ha-card.held > .station,
-                ha-card.held > .rows {
-                    margin: -4px;
-                    padding: 4px;
-                    flex: 1 1 auto;
-                    min-height: 0;
-                    overflow-y: auto;
-                    scrollbar-width: thin;
-                }
-
-                /* The scrollbar's gutter, whether there is anything to scroll or not, so the lines are as wide either way and
-                   a part goes to a line of its own by the data, never by whether the card scrolls. */
-                ha-card.held > .station,
-                ha-card.held > .rows {
-                    scrollbar-gutter: stable;
-                }
-
-                /*
-                 * A row is two steps: its name in 24 px and its values in 20, between 10 px above and below. Each takes a line of
-                 * 32 px with negative margins, so a line more adds a step. The row-text is a flex column, as the negative margins
-                 * of block siblings collapse into one.
-                 */
-                .row {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    gap: 12px;
-                    width: 100%;
-                    padding: 10px 0;
-                }
-
-                /* A line drawn between the rows, not a border, which would take a pixel off the step. */
-                .row + .row {
-                    box-shadow: inset 0 1px var(--divider-color);
-                }
-
-                .row-text {
-                    display: flex;
-                    flex-direction: column;
-                    min-width: 0;
-                }
-
-                .row-name {
-                    margin: -4px 0;
-                    font-size: 15px;
-                    line-height: 32px;
-                    overflow-wrap: anywhere;
-                }
-
-                .row-values {
-                    margin: -6px 0;
-                    font-size: 13px;
-                    line-height: 32px;
-                    color: var(--secondary-text-color);
-                }
-
-                .row-value {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 4px;
-                    max-width: 100%;
-                    margin-inline-end: 12px;
-                    vertical-align: top;
-                    overflow-wrap: anywhere;
-                }
-
-                .row-value:last-child {
-                    margin-inline-end: 0;
-                }
-
-                .row-value .icon {
-                    width: 16px;
-                    height: 16px;
-                    --mdc-icon-size: 16px;
-                }
-
-                .row-value svg.icon {
-                    width: 21px;
-                    height: 21px;
-                    margin: -2.5px;
-                }
-
-                .row-grade {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: flex-end;
-                    gap: 4px;
-                    flex: 0 0 auto;
-                    font-size: 14px;
-                    line-height: 20px;
-                    text-align: end;
-                }
-
-                /* Held, the grade keeps to one line, its text cut short and the grip whole, so a row keeps its three steps. A flex
-                   box drops the space between them, so the gap stands in for it. */
-                ha-card.held .row-condition {
-                    display: flex;
-                    align-items: baseline;
-                    column-gap: 0.25em;
-                    max-width: 100%;
-                }
-                ha-card.held .row-condition-text {
-                    min-width: 0;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-                ha-card.held .row-condition .grip {
-                    flex: none;
-                }
-                /* Its own line height, as the smaller text on the grade's baseline would make the grade's line of 20 px 21. */
-                .row-grade .grip {
-                    line-height: 1;
-                    font-size: 12px;
-                    color: var(--secondary-text-color);
-                }
-
-                /*
-                 * When the name and values don't fit beside the grade on one line, the grade goes below them, as a step of
-                 * its own: its 20 px line, the scale and the room between them and above.
-                 */
-                .row.split {
-                    flex-direction: column;
-                    align-items: stretch;
-                    gap: 0;
-                }
-
-                .row.split .row-grade {
-                    align-items: flex-start;
-                    margin-top: 4px;
-                    text-align: start;
-                }
-
-                /* Measured for splitLines: a row's parts and each value on one line at their whole width. */
-                ha-card[data-measuring] .rows > .row > * {
-                    flex: none;
-                }
-
-                ha-card[data-measuring] :is(.row-name, .row-values, .row-grade) {
-                    white-space: nowrap;
-                }
-
-                ha-card[data-measuring] .values {
-                    display: block;
-                }
-
-                ha-card[data-measuring] .value {
-                    display: inline-flex;
-                    white-space: nowrap;
-                }
-
-                ha-card[data-measuring] .scale-labels {
-                    display: block;
-                }
-
-                ha-card[data-measuring] .scale-labels span {
-                    display: inline-block;
-                    overflow: visible;
-                }
-            `,
-      fadeStyles
-    ];
+    return [lookHeader, lookScroll, lookLine, fadeStyles, cardStyles];
   }
 };
 __decorateClass([
@@ -2167,10 +3060,13 @@ __decorateClass([
 ], RoadConditionsCard.prototype, "config", 2);
 __decorateClass([
   r5()
-], RoadConditionsCard.prototype, "filled", 2);
+], RoadConditionsCard.prototype, "narrow", 2);
 __decorateClass([
   r5()
-], RoadConditionsCard.prototype, "spare", 2);
+], RoadConditionsCard.prototype, "tip", 2);
+__decorateClass([
+  r5()
+], RoadConditionsCard.prototype, "tipAbove", 2);
 if (!customElements.get("road-conditions-card")) {
   console.info(
     `%c  ROAD-CONDITIONS-CARD 
@@ -2190,6 +3086,5 @@ if (!customElements.get("road-conditions-card")) {
   customElements.define("road-conditions-card", RoadConditionsCard);
 }
 export {
-  RoadConditionsCard,
-  valueColumns
+  RoadConditionsCard
 };

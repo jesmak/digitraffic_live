@@ -776,7 +776,7 @@
       "message": "Digitraffic Live isn't set up or is disabled."
     },
     "request_failed": {
-      "message": "Digitraffic request failed: {error}"
+      "message": "Digitraffic request failed ({error})"
     }
   },
   "entity": {

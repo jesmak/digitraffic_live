@@ -58,9 +58,9 @@ export function reading(hass: HomeAssistant, entityId: string | undefined): Hass
  * The scale's parts. Those up to the station's condition are lit in that condition's colour, like a meter; the rest
  * stay faint in their own.
  */
-export function scale(condition: string | undefined): Array<{ condition: string; lit: boolean }> {
+export function scale(condition: string): Array<{ condition: string; lit: boolean }> {
     // From 0 for very slippery to 5 for good grip, -1 for a condition the scale doesn't know.
-    const position = (GRIP_SCALE as readonly string[]).indexOf(condition ?? "");
+    const position = (GRIP_SCALE as readonly string[]).indexOf(condition);
     return GRIP_SCALE.map((part, index) => ({ condition: index <= position ? GRIP_SCALE[position] : part, lit: index <= position }));
 }
 
@@ -90,4 +90,36 @@ export function precipitation(type: string | undefined, code: string | undefined
     }
     const [icon, text] = (code && PRECIPITATION_ICONS[code]) || ["wi:na", undefined];
     return { icon, text, notable: heavy };
+}
+
+/**
+ * The wind with its gusts as one text, "3,1 (6,5) m/s", where both are shown in the same unit at the end of their
+ * texts, and otherwise each with its own: "3,1 m/s (23,4 km/h)". `speed` and `gusts` are the formatted states.
+ */
+export function windText(speed: string, gusts: string | undefined, unit: string | undefined): string {
+    if (!gusts) {
+        return speed;
+    }
+    // Home Assistant puts a no-break space before the unit, which is kept.
+    const ending = (text: string) => (unit && text.endsWith(unit) ? /\s$/u.exec(text.slice(0, -unit.length))?.[0] : undefined);
+    const space = ending(speed);
+    if (unit && space && ending(gusts)) {
+        const number = (text: string) => text.slice(0, -unit.length - 1);
+        return `${number(speed)} (${number(gusts)})${space}${unit}`;
+    }
+    return `${speed} (${gusts})`;
+}
+
+/** The index of the condition with the least grip, the first of equals, or -1 when none is on the scale. */
+export function leastGrip(conditions: Array<string | undefined>): number {
+    let least = -1;
+    let rank: number = GRIP_SCALE.length;
+    conditions.forEach((condition, index) => {
+        const at = (GRIP_SCALE as readonly string[]).indexOf(condition ?? "");
+        if (at !== -1 && at < rank) {
+            rank = at;
+            least = index;
+        }
+    });
+    return least;
 }

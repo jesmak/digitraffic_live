@@ -2,15 +2,21 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/road-conditions-card";
 import type { RoadConditionsCard } from "../src/road-conditions-card";
-import { compactStations } from "../src/editor";
+import { compactStations, hiddenFields, layoutFields } from "../src/editor";
 import type { HomeAssistant } from "../src/hass";
 import { browserLanguage, translate } from "../src/localize/localize";
 import type { RoadConditionsCardConfig } from "../src/types";
 import { DRY, SNOW, SPARSE, hass } from "./fixtures";
 
-async function card(state: HomeAssistant, config: Partial<RoadConditionsCardConfig>, layout?: string): Promise<RoadConditionsCard> {
+type Config = Partial<RoadConditionsCardConfig>;
+
+function configOf(config: Config): RoadConditionsCardConfig {
+    return { type: "custom:road-conditions-card", stations: ["station-a"], ...config } as RoadConditionsCardConfig;
+}
+
+async function card(state: HomeAssistant, config: Config, layout?: string): Promise<RoadConditionsCard> {
     const element = document.createElement("road-conditions-card");
-    element.setConfig({ type: "custom:road-conditions-card", stations: ["station-a"], ...config } as RoadConditionsCardConfig);
+    element.setConfig(configOf(config));
     element.hass = state;
     element.layout = layout;
     document.body.append(element);
@@ -22,346 +28,290 @@ function text(element: Element | null | undefined): string {
     return (element?.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-function icons(root: ShadowRoot, selector: string): string[] {
+function icons(root: ParentNode, selector: string): string[] {
     return [...root.querySelectorAll(`${selector} .icon`)].map((icon) => icon.getAttribute("data-icon") ?? "");
 }
+
+const THREE = { "station-a": DRY, "station-b": SPARSE, "station-c": SNOW };
 
 describe("road-conditions-card", () => {
     afterEach(() => {
         document.body.innerHTML = "";
     });
 
-    it("refuses a configuration without stations", () => {
-        const element = document.createElement("road-conditions-card");
-        expect(() => element.setConfig({ type: "custom:road-conditions-card", stations: [] })).toThrow();
-        // One station written without the list is refused with the card's own message, not a TypeError.
-        const single = { type: "custom:road-conditions-card", stations: "station-a" } as unknown as RoadConditionsCardConfig;
-        expect(() => element.setConfig(single)).toThrow("Invalid configuration");
-        // A station with a misspelt key is pointed out, not dropped while the others are shown.
-        const misspelt = {
-            type: "custom:road-conditions-card",
-            stations: ["station-a", { devcie: "station-b" }],
-        } as unknown as RoadConditionsCardConfig;
-        expect(() => element.setConfig(misspelt)).toThrow("Every station needs its device");
-    });
-
-    it("refuses a height that isn't a positive number of pixels, and an unknown height mode, with an error about the height", () => {
-        const element = document.createElement("road-conditions-card");
-        const config = (extra: Record<string, unknown>) =>
-            ({ type: "custom:road-conditions-card", stations: ["station-a"], ...extra }) as never;
-        const error = translate(browserLanguage(), "common.invalid_height");
-        expect(error).toMatch(/^Invalid height\./);
-        for (const value of ["300px", 0, -10]) {
-            expect(() => element.setConfig(config({ max_height: value }))).toThrow(error);
-            expect(() => element.setConfig(config({ height: value }))).toThrow(error);
-        }
-        expect(() => element.setConfig(config({ height_mode: "tall" }))).toThrow(error);
-        // Left empty in YAML, each is unset.
-        expect(() => element.setConfig(config({ height_mode: null, height: null, max_height: null }))).not.toThrow();
-    });
-
-    it("refuses an unknown row step with an error about the rounding", () => {
-        const element = document.createElement("road-conditions-card");
-        const config = (row_step: unknown) => ({ type: "custom:road-conditions-card", stations: ["station-a"], row_step }) as never;
-        const error = translate(browserLanguage(), "common.invalid_row_step");
-        expect(error).toMatch(/^Invalid rounding\./);
-        expect(() => element.setConfig(config("quarter"))).toThrow(error);
-        for (const value of ["full", "half", null, undefined]) {
-            expect(() => element.setConfig(config(value))).not.toThrow();
-        }
-    });
-
-    it.each<[string, string | undefined, Partial<RoadConditionsCardConfig>, string]>([
-        ["its content", undefined, {}, ""],
-        ["a fixed height", undefined, { height_mode: "fixed", height: 240, max_height: 300 }, "height: 240px"],
-        ["a maximum height", undefined, { max_height: 300 }, "max-height: 300px"],
-        ["grid rows in a sections view, over its mode", "grid", { height: 240, grid_options: { rows: 6 } }, "height: 100%"],
-        [
-            "its mode rounded down to the rows when the grid rows are automatic",
-            "grid",
-            { max_height: 300, grid_options: { rows: "auto" } },
-            "max-height: 248px",
-        ],
-        ["a fixed height, with several stations", undefined, { stations: ["station-a", "station-b"], height: 240 }, "height: 240px"],
-    ])("sizes itself by %s", async (_name, layout, extra, style) => {
-        const element = await card(hass({ "station-a": DRY, "station-b": DRY }), extra, layout);
-        const drawn = element.shadowRoot!.querySelector("ha-card")!;
-        expect(drawn.getAttribute("style") ?? "").toBe(style);
-        // Held to a height, the card is a column in which the station, or the list of them, scrolls under the title.
-        expect(drawn.classList.contains("held")).toBe(style !== "");
-        expect(drawn.querySelector(":scope > .station, :scope > .rows")).not.toBeNull();
-    });
-
-    const PARTS: Array<[string, Partial<RoadConditionsCardConfig>]> = [
-        ["a station's view", {}],
-        ["the list of stations", { stations: ["station-a", "station-b"] }],
-    ];
-    const HELD: Array<[string, string | undefined, Partial<RoadConditionsCardConfig>, string[]]> = [
-        ["held to a height", undefined, { height: 240 }, ["fade-bottom"]],
-        ["held up to a limit", undefined, { max_height: 300 }, ["fade-bottom"]],
-        ["held by rows in a sections view", "grid", { grid_options: { rows: 4 } }, ["fade-bottom"]],
-        [
-            "held to a height with automatic rows in a sections view",
-            "grid",
-            { height: 240, grid_options: { rows: "auto" } },
-            ["fade-bottom"],
-        ],
-        ["held by the older layout options' rows in a sections view", "grid", { layout_options: { grid_rows: 4 } }, ["fade-bottom"]],
-        ["never in auto", undefined, {}, []],
-        ["never in auto with automatic rows in a sections view", "grid", { grid_options: { rows: "auto" } }, []],
-        ["never by grid rows outside a sections view", undefined, { grid_options: { rows: 4 } }, []],
-    ];
-
-    /** The card's scroller, made to run 400 px past its edge, as happy-dom lays nothing out. */
-    async function overflowing(element: RoadConditionsCard): Promise<HTMLElement> {
-        const scroller = element.shadowRoot!.querySelector<HTMLElement>("ha-card > .station, ha-card > .rows")!;
-        Object.defineProperty(scroller, "scrollHeight", { value: 600, configurable: true });
-        Object.defineProperty(scroller, "clientHeight", { value: 200, configurable: true });
-        element.requestUpdate();
-        await element.updateComplete;
-        return scroller;
-    }
-
-    it.each(
-        PARTS.flatMap(([part, stations]) =>
-            HELD.map(([name, layout, extra, expected]) => [part, name, layout, { ...stations, ...extra }, expected] as const),
-        ),
-    )("fades the bottom edge of %s that runs past it when %s", async (_part, _name, layout, extra, expected) => {
-        const scroller = await overflowing(await card(hass({ "station-a": DRY, "station-b": DRY }), extra, layout));
-        expect(["fade-top", "fade-bottom"].filter((name) => scroller.classList.contains(name))).toEqual(expected);
-    });
-
-    it.each(PARTS)(
-        "lets go of the fade of %s when the card goes from held to auto, and fades it again when held again",
-        async (_part, stations) => {
-            const element = await card(hass({ "station-a": DRY, "station-b": DRY }), { ...stations, height: 240 });
-            const scroller = await overflowing(element);
-            expect([...scroller.classList].filter((name) => name.startsWith("fade"))).toEqual(["fades", "fade-bottom"]);
-            const config = { type: "custom:road-conditions-card", stations: ["station-a"], ...stations } as RoadConditionsCardConfig;
-            element.setConfig(config);
-            await element.updateComplete;
-            expect([...scroller.classList].filter((name) => name.startsWith("fade"))).toEqual([]);
-            element.setConfig({ ...config, height: 240 });
-            await element.updateComplete;
-            expect([...scroller.classList].filter((name) => name.startsWith("fade"))).toEqual(["fades", "fade-bottom"]);
-        },
-    );
-
-    it("is held by its rows once moved into a sections view, even when another entity's change comes with it", async () => {
-        const state = hass({ "station-a": DRY });
-        const element = await card(state, { grid_options: { rows: 4 } });
-        expect(element.shadowRoot!.querySelector("ha-card")!.getAttribute("style") ?? "").toBe("");
-        element.layout = "grid";
-        element.hass = {
-            ...state,
-            states: {
-                ...state.states,
-                "sensor.elsewhere": { entity_id: "sensor.elsewhere", state: "1", last_changed: "", attributes: {} },
-            },
-        } as HomeAssistant;
-        await element.updateComplete;
-        expect(element.shadowRoot!.querySelector("ha-card")!.getAttribute("style")).toBe("height: 100%");
-    });
-
-    it.each<[string, Partial<RoadConditionsCardConfig>, number]>([
-        ["one station's content", {}, 4],
-        ["three stations' content", { stations: ["station-a", "station-b", "station-c"] }, 4],
-        ["a fixed height", { height: 400 }, 8],
-        ["a maximum height below its content", { stations: ["station-a", "station-b", "station-c"], max_height: 150 }, 3],
-    ])("sizes itself in a masonry view by %s", (_name, extra, size) => {
-        const element = document.createElement("road-conditions-card");
-        element.setConfig({ type: "custom:road-conditions-card", stations: ["station-a"], ...extra } as RoadConditionsCardConfig);
-        expect(element.getCardSize()).toBe(size);
-    });
-
-    // The padding and border are 24 px, the title a step of 32, one station's name, grade, scale and first line of values four
-    // steps, and a row of several three, as narrow as the card's 9 columns can be.
-    it.each<[string, Partial<RoadConditionsCardConfig>, number]>([
-        ["one station", {}, 3],
-        ["one station and a title", { title: "Tiet" }, 3],
-        ["several stations", { stations: ["station-a", "station-b"] }, 2],
-        ["several stations and a title", { stations: ["station-a", "station-b"], title: "Tiet" }, 3],
-    ])("keeps to its minimum height and 9 columns in a sections view with %s", (_name, extra, rows) => {
-        const element = document.createElement("road-conditions-card");
-        element.setConfig({ type: "custom:road-conditions-card", stations: ["station-a"], ...extra } as RoadConditionsCardConfig);
-        expect(element.getGridOptions()).toMatchObject({ columns: 12, rows: "auto", min_columns: 9, min_rows: rows });
-    });
-
-    it.each<[string, Partial<RoadConditionsCardConfig>, string]>([
-        ["one station", { height: 100 }, "height: 152px"],
-        ["one station and a title", { title: "Tiet", height: 100 }, "height: 184px"],
-        ["several stations", { stations: ["station-a", "station-b"], height: 50 }, "height: 120px"],
-        ["several stations and a title", { stations: ["station-a", "station-b"], title: "Tiet", height: 50 }, "height: 152px"],
-    ])("raises a fixed height below its minimum to the minimum, with %s", async (_name, extra, style) => {
-        const element = await card(hass({ "station-a": DRY, "station-b": DRY }), extra);
-        expect(element.shadowRoot!.querySelector("ha-card")!.getAttribute("style")).toBe(style);
-    });
-
-    it("puts the title and the station's name ahead of the station's view, the grade, scale and values in it", async () => {
-        const root = (await card(hass({ "station-a": SNOW }), { title: "Tiet", height: 200 })).shadowRoot!;
-        const haCard = root.querySelector("ha-card")!;
-        expect([...haCard.children].map((child) => child.classList[0])).toEqual(["card-title", "name", "station"]);
-        const station = [...root.querySelector(".station")!.children].map((child) => child.classList[0]);
-        expect(station.slice(0, 3)).toEqual(["grade", "scale", "scale-labels"]);
-        expect(station).toContain("values");
-    });
-
-    it("puts the title ahead of the rows with several stations, a row per station in them", async () => {
-        const root = (
-            await card(hass({ "station-a": DRY, "station-b": DRY }), { title: "Tiet", stations: ["station-a", "station-b"], height: 200 })
-        ).shadowRoot!;
-        const haCard = root.querySelector("ha-card")!;
-        expect([...haCard.children].map((child) => child.classList[0])).toEqual(["card-title", "rows"]);
-        expect(root.querySelectorAll(".rows > .row")).toHaveLength(2);
-    });
-
-    it("shows one station with its grade on the scale and its values as icons", async () => {
-        const root = (await card(hass({ "station-a": DRY }), {})).shadowRoot as ShadowRoot;
-        expect(text(root.querySelector(".name"))).toBe("Road 1 Example, station-a");
-        expect(text(root.querySelector(".grade-text"))).toBe("good");
-        expect(text(root.querySelector(".grade .grip"))).toBe("0,82 µ");
-        expect([...root.querySelectorAll(".scale.large .part.lit")]).toHaveLength(6);
-        expect(icons(root, ".value")).toEqual([
-            "mdi:road-variant",
-            "wi:thermometer",
-            "mdi:layers-outline",
-            "wi:strong-wind",
-            "wi:cloud",
-            "wi:fog",
-        ]);
-        // Weather Icons are drawn inline, the road's icons by Home Assistant.
-        expect(root.querySelector(".value.wind svg path")?.getAttribute("d")).toMatch(/^M/);
-        expect(root.querySelector(".value.road_surface ha-icon")).not.toBeNull();
-        // Gusts of 7.3 stand out from a mean of 3.1, so they are shown.
-        expect(text(root.querySelector(".value.wind"))).toBe("3,1 m/s (7,3 m/s)");
-        expect(root.querySelector(".value.wind")?.getAttribute("aria-label")).toBe("Tuuli 3,1 m/s (7,3 m/s)");
-        // A short word beside the icon, the full state in the tooltip.
-        expect(text(root.querySelector(".value.precipitation"))).toBe("Pouta");
-        expect(root.querySelector(".value.precipitation")?.getAttribute("title")).toBe("Sade: none");
-        expect(root.querySelector(".warning")).toBeNull();
-    });
-
-    it("shows a winter road amber, with the amount of snow and the warning", async () => {
-        const root = (await card(hass({ "station-a": SNOW }), {})).shadowRoot as ShadowRoot;
-        // The first three parts are lit in fair winter's colour, the rest faint in their own.
-        expect([...root.querySelectorAll(".scale.large .part")].map((part) => part.className)).toEqual([
-            "part grip-fair_winter lit",
-            "part grip-fair_winter lit",
-            "part grip-fair_winter lit",
-            "part grip-good_winter ",
-            "part grip-fair ",
-            "part grip-good ",
-        ]);
-        expect(icons(root, ".value.precipitation")).toEqual(["wi:snow"]);
-        expect(text(root.querySelector(".value.precipitation"))).toBe("Lumi");
-        expect(root.querySelector(".value.precipitation")?.getAttribute("title")).toBe("Sade: snow, 0,4 mm/h");
-        // Gusts of 6.0 are within 3 m/s of the mean.
-        expect(text(root.querySelector(".value.wind"))).toBe("5,2 m/s");
-        expect(text(root.querySelector(".warning"))).toBe("Tiesäävaroitus: beware");
-    });
-
-    it("leaves out what a station doesn't measure", async () => {
-        const root = (await card(hass({ "station-b": SPARSE }), { stations: ["station-b"] })).shadowRoot as ShadowRoot;
-        expect(root.querySelector(".grade")).toBeNull();
-        expect(root.querySelector(".scale")).toBeNull();
-        expect(root.querySelectorAll(".value")).toHaveLength(5);
-        expect(root.querySelector(".value.road_surface")).toBeNull();
-    });
-
-    it("falls back to the amount code without a present weather sensor", async () => {
-        const root = (await card(hass({ "station-b": SPARSE }), { stations: ["station-b"] })).shadowRoot as ShadowRoot;
-        expect(icons(root, ".value.precipitation")).toEqual(["wi:sprinkle"]);
-        expect(text(root.querySelector(".value.precipitation"))).toBe("Sade");
-    });
-
-    it("shows freezing or heavy precipitation in the warning colour, in the rows too", async () => {
-        const state = hass({
-            "station-a": { ...DRY, precipitation_type: ["freezing_rain"] },
-            "station-c": { ...SNOW, precipitation: ["heavy_snow"] },
+    describe("configuration", () => {
+        it("refuses a configuration without stations, and a station without its device", () => {
+            const element = document.createElement("road-conditions-card");
+            expect(() => element.setConfig({ type: "custom:road-conditions-card", stations: [] })).toThrow();
+            // One station written without the list is refused with the card's own message, not a TypeError.
+            expect(() => element.setConfig(configOf({ stations: "station-a" as never }))).toThrow("Invalid configuration");
+            // A station with a misspelt key is pointed out, not dropped while the others are shown.
+            expect(() => element.setConfig(configOf({ stations: ["station-a", { devcie: "station-b" }] as never }))).toThrow(
+                "Every station needs its device",
+            );
         });
-        const root = (await card(state, {})).shadowRoot as ShadowRoot;
-        expect(root.querySelector(".value.precipitation")?.classList.contains("notable")).toBe(true);
-        expect(text(root.querySelector(".value.precipitation"))).toBe("Jäätävä sade");
-        const rows = (await card(state, { stations: ["station-a", "station-c", "station-b"] })).shadowRoot as ShadowRoot;
-        expect([...rows.querySelectorAll(".row-value.notable")].map(text)).toEqual(["Jäätävä sade", "Runsas lumisade"]);
+
+        it("names the options it no longer has", () => {
+            const element = document.createElement("road-conditions-card");
+            expect(() => element.setConfig(configOf({ height_mode: "fixed", row_step: "half" } as never))).toThrow(
+                "These options are no longer in use, height_mode, row_step.",
+            );
+        });
+
+        it.each<[string, Record<string, unknown>]>([
+            ["an unknown layout", { layout: "grid" }],
+            ["a title that isn't text", { title: 5 }],
+            ["hide_scrollbar that isn't true or false", { hide_scrollbar: "yes" }],
+            ["hide that isn't a list", { hide: "grip" }],
+            ["hide with an unknown field", { hide: ["grip", "humidity"] }],
+            ["an icon that isn't text", { icon: 5 }],
+        ])("refuses %s", (_name, extra) => {
+            const element = document.createElement("road-conditions-card");
+            expect(() => element.setConfig(configOf(extra))).toThrow(translate(browserLanguage(), "common.invalid_option"));
+        });
+
+        it("refuses the station layout with more than one station, and rows below the list's least", () => {
+            const element = document.createElement("road-conditions-card");
+            expect(() => element.setConfig(configOf({ layout: "station", stations: ["station-a", "station-b"] }))).toThrow(
+                "The One station layout shows one station.",
+            );
+            expect(() => element.setConfig(configOf({ rows: 2 }))).toThrow("Invalid rows. It must be a whole number of at least 3.");
+            expect(() => element.setConfig(configOf({ list_rows: 0 }))).toThrow("Invalid list_rows.");
+            expect(() => element.setConfig(configOf({ height: 183 }))).toThrow(
+                "Invalid height. It must be a number of pixels, at least 184.",
+            );
+            expect(() => element.setConfig(configOf({ layout: "line", hide: [], rows: null } as never))).not.toThrow();
+        });
     });
 
-    it("leaves out a value that is unavailable for now", async () => {
-        const state = hass({ "station-a": DRY });
-        const id = "sensor.tie_station_a_visibility_fi";
-        state.states[id] = { ...(state.states[id] as NonNullable<(typeof state.states)[string]>), state: "unavailable" };
-        const root = (await card(state, {})).shadowRoot as ShadowRoot;
-        expect(root.querySelector(".value.visibility")).toBeNull();
+    describe("size", () => {
+        it.each<[string, Config, Record<string, unknown>]>([
+            ["the list", {}, { columns: 12, min_columns: 9, min_rows: 3 }],
+            ["the list held to rows", { rows: 6 }, { columns: 12, min_columns: 9, min_rows: 3, rows: 6 }],
+            ["the line", { layout: "line" }, { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 }],
+            ["one station", { layout: "station" }, { columns: 12, min_columns: 12, rows: 4, min_rows: 4, max_rows: 4 }],
+        ])("gives the sections view the rows of %s", (_name, extra, options) => {
+            const element = document.createElement("road-conditions-card");
+            element.setConfig(configOf(extra));
+            expect(element.getGridOptions()).toEqual(options);
+        });
+
+        // Three tiles to a line, and the grade with its scale a row of its own. Without it the tiles are smaller, so a row less.
+        it.each<[string[], number]>([
+            [[], 4],
+            [["road_warning"], 4],
+            [["air_temperature", "visibility"], 4],
+            [["air_temperature", "visibility", "precipitation"], 3],
+            [["air_temperature", "visibility", "precipitation", "road_surface", "wind", "road_temperature"], 2],
+            [["grip"], 3],
+            [["grip", "road_surface"], 3],
+            [["grip", "air_temperature", "visibility", "precipitation"], 2],
+            [["grip", "air_temperature", "visibility", "precipitation", "road_surface", "wind"], 2],
+            [["grip", "air_temperature", "visibility", "precipitation", "road_surface", "wind", "road_temperature"], 2],
+        ])("holds one station hiding %j to %i rows, in a masonry view too", async (hide, rows) => {
+            const element = await card(hass({ "station-a": DRY }), { layout: "station", hide: hide as never });
+            expect(element.getGridOptions()).toMatchObject({ rows, min_rows: rows, max_rows: rows });
+            expect(element.shadowRoot!.querySelector("ha-card")!.getAttribute("style")).toBe(`height: ${rows * 64 - 8}px`);
+            expect(element.getCardSize()).toBe(Math.ceil((rows * 64 - 8) / 50));
+        });
+
+        it("holds the list to its rows in a sections view, and to its list_rows following its content", async () => {
+            const held = await card(hass(THREE), { stations: Object.keys(THREE), grid_options: { rows: 5 } }, "grid");
+            expect(held.shadowRoot!.querySelector("ha-card")!.getAttribute("style")).toBe("height: 100%; --road-row: 76px");
+            const follows = await card(hass(THREE), { stations: Object.keys(THREE), list_rows: 4 });
+            expect(follows.shadowRoot!.querySelector("ha-card")!.getAttribute("style")).toBe("--road-list: 256px; --road-row: 76px");
+        });
     });
 
-    it("names heavy precipitation by its amount in the tooltip too", async () => {
-        const root = (await card(hass({ "station-a": { ...SNOW, precipitation: ["heavy_snow"] } }), {})).shadowRoot as ShadowRoot;
-        expect(text(root.querySelector(".value.precipitation"))).toBe("Runsas lumisade");
-        expect(root.querySelector(".value.precipitation")?.getAttribute("title")).toBe("Sade: snow, heavy_snow, 0,4 mm/h");
-    });
+    describe("list", () => {
+        it("lists the stations as rows of three lines under the title", async () => {
+            const root = (
+                await card(hass(THREE), { title: "Kelit", stations: [{ device: "station-a", name: "VT1" }, "station-b", "station-c"] })
+            ).shadowRoot!;
+            expect(text(root.querySelector(".look-title"))).toBe("Kelit");
+            const rows = [...root.querySelectorAll(".row")];
+            expect(rows.map((row) => text(row.querySelector(".row-name")))).toEqual([
+                "VT1",
+                "Road 1 Example, station-b",
+                "Road 1 Example, station-c",
+            ]);
+            expect(rows.map((row) => row.querySelectorAll(".ln").length)).toEqual([3, 3, 3]);
+            expect(text(rows[0].querySelector(".row-grade"))).toBe("good0,82 µ");
+            expect(icons(rows[0], ".vals")).toEqual(["mdi:road-variant", "mdi:layers-outline", "wi:strong-wind"]);
+            expect(rows[0].querySelectorAll(".scale.small .part.lit")).toHaveLength(6);
+            // A winter road has its warning first, three parts of its scale lit.
+            expect(text(rows[2].querySelector(".val.notable"))).toBe("beware");
+            expect(rows[2].querySelectorAll(".scale.small .part.lit")).toHaveLength(3);
+        });
 
-    it("says so when none of a station's sensors has a reading", async () => {
-        const state = hass({ "station-a": DRY, "station-c": SNOW });
-        for (const [id, entity] of Object.entries(state.states)) {
-            if (entity && id.includes("station_a")) {
-                state.states[id] = { ...entity, state: "unavailable" };
+        it("shows neither grade nor scale for a station without a grip reading", async () => {
+            const row = (await card(hass(THREE), { stations: ["station-b"] })).shadowRoot!.querySelector(".row")!;
+            expect(row.querySelector(".row-grade")).toBeNull();
+            expect(row.querySelector(".scale")).toBeNull();
+            expect(text(row.querySelector(".ln:nth-child(2)"))).toBe("4,6 °C");
+        });
+
+        it("shows freezing or heavy precipitation in the warning colour, and other precipitation not at all", async () => {
+            const state = hass({ "station-a": { ...DRY, precipitation_type: ["freezing_rain"] }, "station-c": SNOW });
+            const root = (await card(state, { stations: ["station-a", "station-c"] })).shadowRoot!;
+            expect([...root.querySelectorAll(".ln:nth-child(3) .val")].map(text)).toEqual(["3,1 (7,3) m/s", "Jäätävä sade", "5,2 m/s"]);
+            expect(root.querySelector(".ln:nth-child(3) .val.notable")).not.toBeNull();
+        });
+
+        it("leaves out the lines that hide leaves empty, each row 22 px lower for each", async () => {
+            const element = await card(hass(THREE), { stations: Object.keys(THREE), hide: ["wind", "precipitation", "grip"] });
+            const root = element.shadowRoot!;
+            expect([...root.querySelectorAll(".row")].map((row) => row.querySelectorAll(".ln").length)).toEqual([2, 2, 2]);
+            expect(root.querySelector(".row-grade, .scale")).toBeNull();
+            expect(root.querySelector("ha-card")!.getAttribute("style")).toContain("--road-row: 54px");
+            // Hiding only some of a line's values keeps the line.
+            element.setConfig(configOf({ stations: Object.keys(THREE), hide: ["road_warning", "road_surface"] }));
+            await element.updateComplete;
+            expect([...root.querySelectorAll(".row")].map((row) => text(row.querySelector(".ln:nth-child(2)")))).toEqual([
+                "5,3 °C",
+                "4,6 °C",
+                "-4,2 °C",
+            ]);
+        });
+
+        it("says so when a station has no readings or no sensors, and taps only a station with sensors", async () => {
+            const state = hass(THREE);
+            for (const [id, entity] of Object.entries(state.states)) {
+                if (entity && id.includes("station_a")) {
+                    state.states[id] = { ...entity, state: "unavailable" };
+                }
             }
-        }
-        const root = (await card(state, {})).shadowRoot as ShadowRoot;
-        expect(text(root.querySelector(".name"))).toBe("Road 1 Example, station-a");
-        expect(text(root.querySelector(".message"))).toBe("Asemalta ei juuri nyt saada lukemia");
-        const rows = (await card(state, { stations: ["station-a", "station-c"] })).shadowRoot as ShadowRoot;
-        expect(text(rows.querySelector(".row .row-values"))).toBe("Asemalta ei juuri nyt saada lukemia");
+            const rows = [...(await card(state, { stations: ["station-a", "station-gone"] })).shadowRoot!.querySelectorAll(".row")];
+            expect(rows.map((row) => row.tagName)).toEqual(["BUTTON", "DIV"]);
+            expect(rows.map((row) => text(row.querySelector(".row-message")))).toEqual([
+                "Asemalta ei juuri nyt saada lukemia",
+                "Asemalta ei löytynyt sensoreita",
+            ]);
+        });
+
+        it("hands a row's tap to Home Assistant for the station's grip, or its road temperature without one", async () => {
+            const element = await card(hass(THREE), { stations: ["station-a", "station-b"], hold_action: { action: "none" } });
+            const actions: unknown[] = [];
+            element.addEventListener("hass-action", (event) => actions.push((event as CustomEvent).detail));
+            element.shadowRoot!.querySelectorAll<HTMLElement>(".row").forEach((row) => row.click());
+            expect(actions).toEqual([
+                {
+                    config: { entity: "sensor.tie_station_a_grip_condition_fi", hold_action: { action: "none" } },
+                    action: "tap",
+                },
+                {
+                    config: { entity: "sensor.tie_station_b_road_temperature_fi", hold_action: { action: "none" } },
+                    action: "tap",
+                },
+            ]);
+        });
+
+        it("keeps a row a button while a hold or double tap does something, though a tap doesn't", async () => {
+            const tags = async (actions: object) =>
+                [...(await card(hass(THREE), { stations: ["station-a"], ...actions })).shadowRoot!.querySelectorAll(".row")].map(
+                    (row) => row.tagName,
+                );
+            expect(await tags({ tap_action: { action: "none" } })).toEqual(["DIV"]);
+            expect(await tags({ tap_action: { action: "none" }, hold_action: { action: "more-info" } })).toEqual(["BUTTON"]);
+            expect(await tags({ tap_action: { action: "none" }, double_tap_action: { action: "more-info" } })).toEqual(["BUTTON"]);
+        });
     });
 
-    it("says so when a station has no sensors", async () => {
-        const root = (await card(hass({}), { stations: [{ device: "station-gone", name: "VT1" }] })).shadowRoot as ShadowRoot;
-        expect(text(root.querySelector(".name"))).toBe("VT1");
-        expect(text(root.querySelector(".message"))).toBe("Asemalta ei löytynyt sensoreita");
+    describe("one station", () => {
+        it("shows the grade on the scale and six tiles, a dash in one without a reading", async () => {
+            const root = (
+                await card(hass({ "station-c": { ...SNOW, visibility: ["unavailable"] } }), { layout: "station", stations: ["station-c"] })
+            ).shadowRoot!;
+            expect(text(root.querySelector(".look-title"))).toBe("Road 1 Example, station-c");
+            expect(text(root.querySelector(".grade"))).toBe("fair_winter 0,22 µ");
+            expect(root.querySelectorAll(".scale.large .part.lit")).toHaveLength(3);
+            expect(text(root.querySelector(".pill.warn"))).toBe("beware");
+            expect([...root.querySelectorAll(".tile .tile-name")].map(text)).toEqual([
+                "Tie",
+                "Ilma",
+                "Tienpinta",
+                "Tuuli",
+                "Sade",
+                "Näkyvyys",
+            ]);
+            // The text, and its copy unseen for fit to count its lines.
+            expect(text(root.querySelector(".tile.precipitation .tile-value"))).toBe("LumiLumi");
+            expect(text(root.querySelector(".tile.precipitation .measure"))).toBe("Lumi");
+            expect(root.querySelector(".tiles")!.className).toBe("tiles count-6");
+            expect(root.querySelector(".tile.none")?.tagName).toBe("DIV");
+            expect(text(root.querySelector(".tile.none .tile-value"))).toBe("–");
+            expect(root.querySelector("ha-card.compact")).toBeNull();
+        });
+
+        it("draws the wind with its gusts both on one line and on two, for fit to choose", async () => {
+            const tile = (await card(hass({ "station-a": DRY }), { layout: "station" })).shadowRoot!.querySelector(".tile.wind")!;
+            expect(text(tile.querySelector(".one"))).toBe("3,1 (7,3) m/s");
+            expect([...tile.querySelectorAll(".two > span")].map(text)).toEqual(["3,1 m/s", "7,3 m/s"]);
+            expect(icons(tile, ".gusts")).toEqual(["mdi:windsock"]);
+        });
+
+        it("leaves out the gauge without a grip reading, and the tiles hide leaves out", async () => {
+            const sparse = (await card(hass({ "station-b": SPARSE }), { layout: "station", stations: ["station-b"] })).shadowRoot!;
+            expect(sparse.querySelector(".gauge")).toBeNull();
+            expect(sparse.querySelectorAll(".tile")).toHaveLength(6);
+            const hidden = (
+                await card(hass({ "station-b": SPARSE }), { layout: "station", stations: ["station-b"], hide: ["grip", "road_surface"] })
+            ).shadowRoot!;
+            expect(hidden.querySelector("ha-card.compact")).not.toBeNull();
+            expect(hidden.querySelector(".tiles")!.className).toBe("tiles count-5");
+            expect([...hidden.querySelectorAll(".tile .tile-name")].map(text)).toEqual(["Tie", "Ilma", "Tuuli", "Sade", "Näkyvyys"]);
+        });
+
+        it("opens a tile's sensor, the grade's and the warning's", async () => {
+            const element = await card(hass({ "station-c": SNOW }), { layout: "station", stations: ["station-c"] });
+            const opened: string[] = [];
+            element.addEventListener("hass-more-info", (event) => opened.push((event as CustomEvent).detail.entityId));
+            for (const selector of [".tile.visibility", ".grade", ".pill.warn"]) {
+                element.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+            }
+            expect(opened).toEqual([
+                "sensor.tie_station_c_visibility_fi",
+                "sensor.tie_station_c_grip_condition_fi",
+                "sensor.tie_station_c_road_warning_fi",
+            ]);
+        });
+
+        it("says so in place of the tiles when the station has no readings", async () => {
+            const root = (await card(hass({}), { layout: "station", stations: [{ device: "station-gone", name: "VT1" }] })).shadowRoot!;
+            expect(text(root.querySelector(".look-title"))).toBe("VT1");
+            expect(text(root.querySelector(".message"))).toBe("Asemalta ei löytynyt sensoreita");
+            expect(root.querySelector(".tiles")).toBeNull();
+        });
     });
 
-    it("lists several stations as rows, those without grip without a grade", async () => {
-        const root = (
-            await card(hass({ "station-a": DRY, "station-c": SNOW, "station-b": SPARSE }), {
-                title: "Kelit",
-                stations: [{ device: "station-a", name: "VT1" }, "station-c", "station-b"],
-            })
-        ).shadowRoot as ShadowRoot;
-        expect(text(root.querySelector(".card-title"))).toBe("Kelit");
-        const rows = [...root.querySelectorAll(".row")];
-        expect(rows.map((row) => text(row.querySelector(".row-name")))).toEqual([
-            "VT1",
-            "Road 1 Example, station-c",
-            "Road 1 Example, station-b",
-        ]);
-        expect(text(rows[0].querySelector(".row-grade"))).toBe("good 0,82 µ");
-        // A held card cuts the grade short, so it carries its whole text
-        expect(rows[0].querySelector(".row-condition-text")?.getAttribute("title")).toBe("good");
-        expect(rows[0].getAttribute("aria-label")).toBe("VT1, Tien lämpötila 5,3 °C, Tienpinta dry, Tuuli 3,1 m/s (7,3 m/s), good 0,82 µ");
-        expect(rows[1].querySelectorAll(".row-grade .part.lit")).toHaveLength(3);
-        expect(rows[2].querySelector(".row-grade")).toBeNull();
-        expect(icons(root, ".row:first-child .row-values")).toEqual(["mdi:road-variant", "mdi:layers-outline", "wi:strong-wind"]);
+    describe("line", () => {
+        it("names the station with the least grip, the stations warned and a block for each in its popup", async () => {
+            const root = (await card(hass(THREE), { layout: "line", stations: Object.keys(THREE) })).shadowRoot!;
+            expect(text(root.querySelector(".look-line-main"))).toBe("Road 1 Example, station-c");
+            expect([...root.querySelectorAll(".line-rest > :not(.sep)")].map(text)).toEqual(["fair_winter", "-4,2 °C", "1"]);
+            expect(icons(root, ".line-rest .notable")).toEqual(["mdi:alert-outline"]);
+            expect(root.querySelector(".line-tip-target")!.getAttribute("aria-label")).toBe(
+                "Road 1 Example, station-c, fair_winter 0,22\u00a0µ, Tien lämpötila -4,2\u00a0°C, Tiesäävaroitus 1 asemalla",
+            );
+            expect([...root.querySelectorAll(".tip-block .tip-text")].map(text)).toEqual([
+                "good 0,82 µ · Tien lämpötila 5,3 °C · Tuuli 3,1 (7,3) m/s",
+                "Tien lämpötila 4,6 °C · Tuuli 1,8 m/s",
+                "fair_winter 0,22 µ · Tien lämpötila -4,2 °C · Tuuli 5,2 m/s",
+            ]);
+            expect(root.querySelectorAll(".tip-panel")).toHaveLength(1);
+        });
+
+        it("names the first station when none has grip, or grip is hidden", async () => {
+            const root = (await card(hass(THREE), { layout: "line", stations: Object.keys(THREE), hide: ["grip", "road_warning"] }))
+                .shadowRoot!;
+            expect(text(root.querySelector(".look-line-main"))).toBe("Road 1 Example, station-a");
+            expect(text(root.querySelector(".line-rest"))).toBe("5,3 °C");
+        });
     });
 
-    it("lists a station without sensors as a row that can't be clicked", async () => {
-        const root = (await card(hass({ "station-a": DRY }), { stations: ["station-a", "station-gone"] })).shadowRoot as ShadowRoot;
-        const rows = [...root.querySelectorAll(".row")];
-        expect(rows.map((row) => row.tagName)).toEqual(["BUTTON", "DIV"]);
-        expect(text(rows[1].querySelector(".row-values"))).toBe("Asemalta ei löytynyt sensoreita");
-    });
-
-    it("opens a value's history when it is clicked", async () => {
-        const element = await card(hass({ "station-a": DRY }), {});
-        const opened: string[] = [];
-        element.addEventListener("hass-more-info", (event) => opened.push((event as CustomEvent).detail.entityId));
-        (element.shadowRoot?.querySelector(".value.visibility") as HTMLElement).click();
-        (element.shadowRoot?.querySelector(".grade") as HTMLElement).click();
-        expect(opened).toEqual(["sensor.tie_station_a_visibility_fi", "sensor.tie_station_a_grip_condition_fi"]);
-    });
-
-    it("redraws only when one of its stations' sensors changes", async () => {
+    it("redraws only when one of its stations' sensors changes, or the language or registry does", async () => {
         const state = hass({ "station-a": DRY, "station-b": SPARSE });
-        const element = await card(state, {});
+        const element = await card(state, { layout: "station" });
         let renders = 0;
         const original = element["render"].bind(element);
         element["render"] = () => {
@@ -384,7 +334,6 @@ describe("road-conditions-card", () => {
         };
         await element.updateComplete;
         expect(renders).toBe(1);
-        // A new language redraws the card even when no sensor has changed.
         element.hass = { ...element.hass, locale: { language: "en" } };
         await element.updateComplete;
         expect(renders).toBe(2);
@@ -394,11 +343,15 @@ describe("road-conditions-card", () => {
         element.hass = { ...element.hass, entities };
         await element.updateComplete;
         expect(renders).toBe(3);
-        expect(element.shadowRoot?.querySelector(".value.visibility")).toBeNull();
+        expect(element.shadowRoot!.querySelector(".tile.visibility")).toBeNull();
     });
 });
 
 describe("editor", () => {
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
     it("writes a station without a name as its device id", () => {
         expect(compactStations([{ device: "station-a" }, { device: "station-b", name: "VT1" }, { device: "" }])).toEqual([
             "station-a",
@@ -406,82 +359,50 @@ describe("editor", () => {
         ]);
     });
 
-    function saved(value: Record<string, unknown>): unknown[] {
-        const editor = document.createElement("road-conditions-card-editor");
-        const configs: unknown[] = [];
-        editor.addEventListener("config-changed", (event) => configs.push((event as CustomEvent<{ config: unknown }>).detail.config));
-        (editor as unknown as { changed(value: unknown): void }).changed({
-            type: "custom:road-conditions-card",
-            stations: [{ device: "station-a" }],
-            ...value,
-        });
-        return configs;
+    it("offers what each layout shows, and keeps what another layout's hide has", () => {
+        expect(layoutFields(configOf({ layout: "line" }))).toEqual(["grip", "road_warning", "road_temperature", "wind"]);
+        expect(layoutFields(configOf({}))).not.toContain("visibility");
+        const config = configOf({ layout: "line", hide: ["grip", "visibility"] });
+        expect(hiddenFields(config, ["grip", "road_temperature"])).toEqual(["road_warning", "wind", "visibility"]);
+    });
+
+    type Form = HTMLElement & { data: Record<string, unknown>; schema: Array<{ name: string }> };
+
+    async function editor(config: Config): Promise<{ forms: Form[]; saved: unknown[] }> {
+        const element = document.createElement("road-conditions-card-editor");
+        element.hass = { states: {}, entities: {}, devices: {}, locale: { language: "en" } } as unknown as HomeAssistant;
+        element.setConfig(configOf(config));
+        document.body.append(element);
+        await element.updateComplete;
+        const saved: unknown[] = [];
+        element.addEventListener("config-changed", (event) => saved.push((event as CustomEvent<{ config: unknown }>).detail.config));
+        return { forms: [...element.shadowRoot!.querySelectorAll<Form>("ha-form")], saved };
     }
 
-    // The height mode is set in YAML only, so the editor saves it as written.
-    it.each([
-        ["a fixed height", { height_mode: "fixed", height: 300 }],
-        ["a height up to a limit with a height left from another mode", { height_mode: "max", height: 300, max_height: 500 }],
-    ])("keeps %s set in YAML as it is", (_name, height) => {
-        expect(saved(height)).toEqual([{ type: "custom:road-conditions-card", stations: ["station-a"], ...height }]);
-    });
-
-    it("puts the rounding and the scroll indicator in a form of their own after the stations' help, and keeps a height set in YAML", async () => {
-        const editor = document.createElement("road-conditions-card-editor");
-        editor.hass = { states: {}, entities: {}, devices: {}, locale: { language: "en" } } as unknown as HomeAssistant;
-        editor.setConfig({ type: "custom:road-conditions-card", title: "Tiet", stations: ["station-a"], max_height: 500 });
-        document.body.append(editor);
-        await editor.updateComplete;
-        const root = editor.shadowRoot!;
-        expect([...root.children].map((child) => child.tagName.toLowerCase())).toEqual(["ha-form", "p", "ha-form"]);
-        type Form = HTMLElement & { data: Record<string, unknown>; schema: Array<{ name: string }> };
-        const [stations, height] = [...root.querySelectorAll<Form>("ha-form")];
-        expect(stations.schema.map((entry) => entry.name)).toEqual(["title", "stations"]);
-        expect(height.schema.map((entry) => entry.name)).toEqual(["row_step", "scroll_indicator"]);
-        expect(height.data).toMatchObject({ max_height: 500, row_step: "full" });
-
-        const configs: unknown[] = [];
-        editor.addEventListener("config-changed", (event) => configs.push((event as CustomEvent<{ config: unknown }>).detail.config));
-        height.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...height.data, row_step: "half" } } }));
-        expect(configs).toEqual([
-            { type: "custom:road-conditions-card", title: "Tiet", stations: ["station-a"], max_height: 500, row_step: "half" },
-        ]);
-        editor.remove();
-    });
-
-    it("offers the rounding while the card isn't held to a fixed height, and saves only half rows", async () => {
-        const editor = document.createElement("road-conditions-card-editor");
-        editor.hass = { states: {}, entities: {}, devices: {}, locale: { language: "en" } } as unknown as HomeAssistant;
-        editor.setConfig({ type: "custom:road-conditions-card", stations: ["station-a"] });
-        document.body.append(editor);
-        await editor.updateComplete;
-        type Form = HTMLElement & { data: Record<string, unknown>; schema: Array<{ name: string }> };
-        const height = editor.shadowRoot!.querySelectorAll<Form>("ha-form")[1];
-        expect(height.schema.map((entry) => entry.name)).toEqual(["row_step", "scroll_indicator"]);
-        expect(height.data).toMatchObject({ row_step: "full" });
-
-        const configs: unknown[] = [];
-        editor.addEventListener("config-changed", (event) => configs.push((event as CustomEvent<{ config: unknown }>).detail.config));
-        for (const row_step of ["half", "full"]) {
-            height.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...height.data, row_step } } }));
-        }
-        expect(configs).toEqual([
-            { type: "custom:road-conditions-card", stations: ["station-a"], row_step: "half" },
-            { type: "custom:road-conditions-card", stations: ["station-a"] },
-        ]);
-        editor.remove();
-    });
-
-    it("leaves the default scroll indicator out, and keeps another", () => {
-        expect(saved({ scroll_indicator: "both" })).toEqual([{ type: "custom:road-conditions-card", stations: ["station-a"] }]);
-        expect(saved({ scroll_indicator: "fade" })).toEqual([
-            { type: "custom:road-conditions-card", stations: ["station-a"], scroll_indicator: "fade" },
+    it("puts the list's options after the stations' help, the shown fields ticked but the hidden", async () => {
+        const { forms, saved } = await editor({ title: "Tiet", hide: ["wind"] });
+        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "stations"]);
+        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["title", "icon", "list_rows", "shown", "interactions"]);
+        expect(forms[1].data.shown).toEqual(["grip", "road_warning", "road_temperature", "road_surface", "precipitation"]);
+        forms[1].dispatchEvent(
+            new CustomEvent("value-changed", {
+                detail: { value: { ...forms[1].data, shown: [...(forms[1].data.shown as string[]), "wind"] } },
+            }),
+        );
+        forms[1].dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...forms[1].data, shown: ["grip"] } } }));
+        expect(saved).toEqual([
+            { type: "custom:road-conditions-card", stations: ["station-a"], title: "Tiet" },
+            {
+                type: "custom:road-conditions-card",
+                stations: ["station-a"],
+                title: "Tiet",
+                hide: ["road_warning", "road_temperature", "road_surface", "wind", "precipitation"],
+            },
         ]);
     });
 
-    it("drops the rounding of a card held to a height", () => {
-        expect(saved({ height_mode: "fixed", height: 300, row_step: "half" })).toEqual([
-            { type: "custom:road-conditions-card", stations: ["station-a"], height_mode: "fixed", height: 300 },
-        ]);
+    it("offers one station neither the title nor the interactions", async () => {
+        const { forms } = await editor({ layout: "station" });
+        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["icon", "shown"]);
     });
 });

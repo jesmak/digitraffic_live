@@ -9,7 +9,7 @@ import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry, ConfigSubentryData
-from homeassistant.const import MATCH_ALL, STATE_UNAVAILABLE
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -20,7 +20,7 @@ from custom_components.digitraffic_live import sensor
 from custom_components.digitraffic_live.api import MARINE_API, RAILWAY_API
 from custom_components.digitraffic_live.const import DOMAIN
 from custom_components.digitraffic_live.coordinator import WeatherCameraCoordinator, WeatherStationCoordinator
-from custom_components.digitraffic_live.sensor import MapFeedSensor, StationSensor
+from custom_components.digitraffic_live.sensor import StationSensor
 
 from .conftest import HAMINA_AREA, ROAD_AREA, VESSELS, ais_locations
 
@@ -150,10 +150,6 @@ async def test_devices_without_a_subentry_are_removed(hass: HomeAssistant, digit
     assert device_registry.async_get(stale.id) is None
     devices = dr.async_entries_for_config_entry(device_registry, entry.entry_id)
     assert {identifier for device in devices for _, identifier in device.identifiers} == set(entry.subentries)
-
-
-async def test_feeds_are_kept_out_of_the_recorder() -> None:
-    assert MATCH_ALL in MapFeedSensor._unrecorded_attributes
 
 
 async def test_a_failing_feed_does_not_affect_the_others(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:

@@ -35,3 +35,9 @@ export interface LovelaceCardConfig {
     type: string;
     [key: string]: unknown;
 }
+
+/** A tap, hold or double tap action as Home Assistant's action selector writes it. */
+export interface ActionConfig {
+    action: string;
+    [key: string]: unknown;
+}

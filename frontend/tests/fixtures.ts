@@ -61,9 +61,9 @@ export function hass(stations: Record<string, Readings>): HomeAssistant {
     return { locale: { language: "fi" }, states, entities, devices, formatEntityState };
 }
 
-/** Home Assistant's formatting as a Finnish user gets it, for numbers at least: a decimal comma and the unit. */
+/** Home Assistant's formatting as a Finnish user gets it, for numbers at least: a decimal comma, and the unit after a no-break space. */
 function formatEntityState(entity: HassEntity): string {
     const unit = entity.attributes.unit_of_measurement;
     const state = /^-?\d/.test(entity.state) ? entity.state.replace(".", ",") : entity.state;
-    return unit ? `${state} ${unit}` : state;
+    return unit ? `${state}\u00a0${unit}` : state;
 }

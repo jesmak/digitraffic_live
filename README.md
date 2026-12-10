@@ -69,7 +69,7 @@ for the same card.
 
 | Name     | Type | Description                                            | Default                   |
 | -------- | ---- | ------------------------------------------------------ | ------------------------- |
-| language | enum | Language of the texts written into feeds: `fi` or `en` | Home Assistant's language |
+| language | enum | Language of the texts written into feeds, `fi` or `en` | Home Assistant's language |
 
 ### Ship feed
 
@@ -381,23 +381,26 @@ Returns a train's cars and services as detail rows. The map feed card calls it w
 ## Road conditions card
 
 <p>
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-one-station-light.png#gh-light-mode-only" width="400" alt="One road weather station in good winter conditions, four of six parts of the meter lit in amber, with its temperatures, snow on the road, wind with gusts, snowfall, visibility and a road weather warning">
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-one-station-dark.png#gh-dark-mode-only" width="400" alt="One road weather station in good winter conditions, four of six parts of the meter lit in amber, with its temperatures, snow on the road, wind with gusts, snowfall, visibility and a road weather warning">
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-stations-light.png#gh-light-mode-only" width="400" alt="Three road weather stations as rows, each with its grip condition and a small meter, one of them very slippery with freezing rain">
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-stations-dark.png#gh-dark-mode-only" width="400" alt="Three road weather stations as rows, each with its grip condition and a small meter, one of them very slippery with freezing rain">
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-stations-light.png#gh-light-mode-only" width="400" alt="Three road weather stations as rows, each with its grip condition, road weather warning, road temperature, road surface, wind and a small meter, one of them very slippery with freezing rain">
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-stations-dark.png#gh-dark-mode-only" width="400" alt="Three road weather stations as rows, each with its grip condition, road weather warning, road temperature, road surface, wind and a small meter, one of them very slippery with freezing rain">
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-one-station-light.png#gh-light-mode-only" width="400" alt="One road weather station in good winter conditions, four of six parts of the meter lit in amber, with a road weather warning and six tiles for its temperatures, snow on the road, wind with gusts, snowfall and visibility">
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-one-station-dark.png#gh-dark-mode-only" width="400" alt="One road weather station in good winter conditions, four of six parts of the meter lit in amber, with a road weather warning and six tiles for its temperatures, snow on the road, wind with gusts, snowfall and visibility">
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-line-light.png#gh-light-mode-only" width="400" alt="The card as a single line naming the station with the least grip, very slippery at -0.4 °C, and two stations with a road weather warning">
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-line-dark.png#gh-dark-mode-only" width="400" alt="The card as a single line naming the station with the least grip, very slippery at -0.4 °C, and two stations with a road weather warning">
 </p>
 
-The integration comes with a dashboard card for its road weather stations. It shows how much grip the road has on a
-meter, with the road and air temperature, the road surface, wind, precipitation and visibility. You pick stations,
-and the card finds their sensors by itself.
+The integration comes with a dashboard card for its road weather stations. It shows how much grip the road has, with
+the road weather warning, the road and air temperature, the road surface, wind, precipitation and visibility. You pick
+stations, and the card finds their sensors by itself.
 
 The grip on the road is the heart of it. Each station's measured friction is graded into six classes, from very
-slippery to good grip, and shown on a meter that lights up to the station's class. Around it are the values that
-explain it: road and air temperature, what is on the road, wind and its gusts, what is falling from the sky and how
-far you can see.
+slippery to good grip, and shown on a meter that lights up to the station's class.
 
-One station fills the card. Several stations get a row each, with the grade and a small meter, so you can see the
-roads you drive at a glance before you leave.
+The card has three layouts. As a list, the default, each station is a row with its grade, its warning, its road
+temperature and surface, its wind and a small meter, so you can see the roads you drive at a glance before you leave.
+As one station, the grade is on a meter across the card, with a tile for each value. As a line, the card is a single
+row with the station that has the least grip, its road temperature and how many stations give a warning. Hovering over
+it, or tapping it, opens a popup with every station.
 
 The integration serves the card itself and adds it to the dashboards' resources when it starts, so the card is always
 the integration's own version. With the resources set in YAML (`resource_mode: yaml`), it can't add or update
@@ -405,16 +408,21 @@ itself, and the log says which line to add, change or remove.
 
 ### Card options
 
-| Name               | Type   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Default                                                                         |
-| ------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `type`             | string | `custom:road-conditions-card`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | required                                                                        |
-| `stations`         | list   | Road weather stations, as device ids or objects with a name. One fills the card                                                                                                                                                                                                                                                                                                                                                                                                                                       | required                                                                        |
-| `title`            | string | Shown at the top of the card                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |                                                                                 |
-| `height_mode`      | string | How tall the card is. `auto` fits its content, `fixed` keeps it at `height`, `max` lets it grow up to `max_height`. In `fixed` and `max` the list of stations scrolls under the title, or one station's view under its name, and the texts above what scrolls keep to one line. The card never gets lower than the title and one station's row need, or for one station its name, its grade, its meter and its first line of values. A height in grid rows, set in the layout tab of a sections view, is used instead | `fixed` when `height` is set, `max` when only `max_height` is, otherwise `auto` |
-| `height`           | number | The card's height in pixels, for `fixed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |                                                                                 |
-| `max_height`       | number | The card's greatest height in pixels, for `max`                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |                                                                                 |
-| `row_step`         | string | How the card rounds its height on automatic rows in a sections view, with `height_mode` `auto` or `max`. `full` rounds it up to whole rows, so the cards under it stay on the rows. `half` rounds it up to half rows, which saves space but can leave the cards under it half a row off the rows of the sections beside it                                                                                                                                                                                            | `full`                                                                          |
-| `scroll_indicator` | string | How the list of stations, or one station's view, shows that there is more when it scrolls in a card held to a height. `both` fades the edges where it runs on and shows a thin scrollbar, `fade` only fades the edges, `scrollbar` only shows the scrollbar                                                                                                                                                                                                                                                           | `both`                                                                          |
+The card has a visual editor. Add **Road conditions** from the card picker and choose the stations, which the picker
+offers only road weather stations for. The options can also be written by hand.
+
+| Name                | Type   | Description                                                                                                                                                                                                                       | Default           |
+| ------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `type`              | string | `custom:road-conditions-card`                                                                                                                                                                                                     | required          |
+| `stations`          | list   | Road weather stations, as device ids or objects with a name                                                                                                                                                                       | required          |
+| `layout`            | string | `list` for a row per station, `station` for one station with its tiles, or `line` for a single row with the station that has the least grip                                                                                       | `list`            |
+| `title`             | string | The list's title. Without a title or an `icon` the list has no header                                                                                                                                                             |                   |
+| `icon`              | string | An icon before the list's title, or in place of the road on one station and on the line                                                                                                                                           | none, or the road |
+| `hide`              | list   | What the card leaves out, of `grip`, `road_warning`, `road_temperature`, `air_temperature`, `road_surface`, `wind`, `precipitation` and `visibility`, for every station on the card ([What the card shows](#what-the-card-shows)) | nothing           |
+| `list_rows`         | number | The list's greatest height in rows of a sections view, 1 or more, while the card's height follows its content ([Sizes](#sizes)). A longer list scrolls                                                                            | `5`               |
+| `tap_action`        | object | What tapping a station's row in the list does, as on Home Assistant's own cards. It acts on the station's grip condition, or on its road temperature when it has no grip sensor                                                   | `more-info`       |
+| `hold_action`       | object | What holding a row does                                                                                                                                                                                                           | `none`            |
+| `double_tap_action` | object | What double tapping a row does                                                                                                                                                                                                    | `none`            |
 
 Each item of `stations` is a device id, or an object with these keys:
 
@@ -423,53 +431,75 @@ Each item of `stations` is a device id, or an object with these keys:
 | `device` | string | The road weather station's device                                                                        |
 | `name`   | string | Replaces the station's own name, which is long, such as "Road 9 Hillside" for "Road 9 Example, Hillside" |
 
-Everything can be set in the card's visual editor, where the station picker offers only road weather stations, except
-`height_mode`, `height` and `max_height`, which are set in YAML. In a sections view the layout tab sets the card's
-height. They are for where there is no layout tab, such as a masonry or panel view, or a stack or other card the card is
-inside, even in a sections view.
+#### Options set in YAML only
+
+These hold the list to a height where a sections view's layout tab can't, such as in a masonry or panel view or a
+stack. One station and the line keep their own heights and leave them out.
+
+| Name             | Type    | Description                                                                                                                                        | Default |
+| ---------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `rows`           | number  | Holds the card to this many rows of a sections view, 3 or more, where there is no layout tab to do it. Rows set in the layout tab are used instead |         |
+| `height`         | number  | Holds the card to this many pixels instead, 184 or more, for a dashboard fitted by the pixel. `rows` is used instead when both are set             |         |
+| `hide_scrollbar` | boolean | Hides the list's scrollbar. The list still fades at the edge where it runs on                                                                      | `false` |
 
 ### What the card shows
 
 - **The grip condition** in words, the friction coefficient µ next to it, and the meter. The meter's six parts each
   have their own colour, from red for very slippery to green for good grip. The parts up to the station's class are
-  lit in that class's colour, and the rest stay faint in their own.
+  lit in that class's colour, and the rest stay faint in their own. The grip classes and their limits are in
+  [Grip condition](#grip-condition).
+- **The road weather warning**, when the station gives one.
 - **Road and air temperature, road surface and wind.** Gusts are shown in brackets after the mean wind when they
   are at least 3 m/s stronger, whichever unit the wind sensors show.
 - **Precipitation** as a weather icon and a short word, such as snow, sleet or drizzle. The full description and the
   amount in mm/h are in its tooltip. Freezing drizzle, freezing rain and heavy precipitation are shown in the warning
   colour.
 - **Visibility.**
-- **The road weather warning**, when the station gives one.
 
-A value the station doesn't measure is left out, so a station without a grip sensor shows no meter, and one without
-a present weather sensor shows only whether it rains or snows. When none of a station's sensors has a reading, such
-as when the integration can't reach the station, the card says so. Clicking a value opens its sensor.
+In the list, a station's row has its name and grade, then its warning, road temperature and road surface, then its
+wind with the small meter, and freezing or heavy precipitation when there is some. A value that doesn't fit is cut
+short, or left out when too little of it would show, and hovering over the line shows all of them. Tapping a row opens its grip condition by default.
 
-In the rows of several stations, each row shows the road temperature, the road surface and the wind, the grade with
-its small meter, and freezing or heavy precipitation when there is some. The grip classes and their limits are in
-[Grip condition](#grip-condition).
+One station has its name and warning at the top, the grade on the meter across the card, and a tile for each of the six
+values. A tile whose sensor has no reading shows a dash. Tapping a tile opens its sensor, the grade opens the grip
+condition and the warning the road weather warning.
+
+The line names the station with the least grip, or the first station when none has a grip sensor, with its grade, its
+road temperature and the number of stations that give a warning. Hovering over them, or tapping them, opens a popup
+with each station's grade, road temperature, wind and warning.
+
+A station without a grip sensor has no grade or meter. When none of a station's sensors has a reading, such as when
+the integration can't reach the station, the card says so.
+
+`hide` leaves out what the card shows of every station, such as what your stations never measure. The list and the
+line offer only what they show, as the list has no air temperature or visibility and the line only the grip, the
+warning, the road temperature and the wind. A row in the list loses a line that `hide` leaves empty, and is that much
+lower. One station goes without its tiles and, with `grip`, without its grade and meter.
 
 ### Sizes
 
-In a sections view the card takes a whole section by default and can be made as narrow as 9 columns. A card set to
-fewer is shown at 9. A part goes to a line of its own only when it doesn't fit beside the rest. One station's values
-take the fewest columns that keep them whole on the fewest lines, all on one row when there is room, and a value wider
-than its column takes two. A value too long for the whole card wraps rather than being cut. A row of several stations
-keeps its grade beside its name and values while they fit there on one line, and puts it below them when they don't.
-The meter shows only its end labels when the three don't fit whole.
+In a sections view each layout takes a whole section by default. The list can be made as narrow as three quarters of
+the section, and the line as narrow as half of it. One station always takes the whole section.
 
-On automatic rows in a sections view, the card ends on whole rows, or on half rows with `row_step: half`. Any room left
-over goes under the station's name, or under the title of several stations, or above them without a title. As the
-values change, a longer one can take another line, and the card a row more. With `max_height`, it grows the same way up
-to that height rounded down to its rows, so it stays on the rows when it reaches it too.
+Left to itself, the list is as tall as its stations, up to `list_rows` rows of a sections view, five by default, and
+scrolls past that. The card ends on a whole row. A station's row gives up a little of its room before the card takes
+another row, and takes some back where the card has room to spare. Held to rows, by the layout tab of a sections view
+or by `rows` where there is none, the card is that tall whatever it lists, and the list scrolls in the room it has.
+`height` holds it in pixels instead. It can be held to 3 rows at the least.
 
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-narrow-light.png#gh-light-mode-only" width="250" alt="A very slippery station on a narrow card, its meter with all three labels, its values two to a row and freezing rain across both columns">
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-narrow-dark.png#gh-dark-mode-only" width="250" alt="A very slippery station on a narrow card, its meter with all three labels, its values two to a row and freezing rain across both columns">
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-narrow-stations-light.png#gh-light-mode-only" width="250" alt="Three stations on a narrow card, each with its grade and meter below its values">
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-narrow-stations-dark.png#gh-dark-mode-only" width="250" alt="Three stations on a narrow card, each with its grade and meter below its values">
+The line is one row. One station's rows follow from what `hide` leaves, as its tiles go three to a line:
 
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-wide-light.png#gh-light-mode-only" width="990" alt="A station with good grip on a wide card, with the meter across the card and all six values on one row">
-<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-wide-dark.png#gh-dark-mode-only" width="990" alt="A station with good grip on a wide card, with the meter across the card and all six values on one row">
+| What it shows                  | Rows |
+| ------------------------------ | ---- |
+| The grade and 4 to 6 tiles     | 4    |
+| The grade and 1 to 3 tiles     | 3    |
+| 4 to 6 tiles without the grade | 3    |
+| 1 to 3 tiles without the grade | 2    |
+
+Four tiles go two to a line, and of five the last two are wider.
+
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-trimmed-light.png#gh-light-mode-only" width="400" alt="One station without its grade and road surface, three rows high, with five tiles, the last two wider">
+<img src="https://raw.githubusercontent.com/jesmak/digitraffic_live/main/docs/images/road-conditions-trimmed-dark.png#gh-dark-mode-only" width="400" alt="One station without its grade and road surface, three rows high, with five tiles, the last two wider">
 
 ### Colours
 
@@ -496,9 +526,22 @@ station's device. Device ids are easiest to pick in the card's visual editor:
 
 ```yaml
 type: custom:road-conditions-card
+layout: station
 stations:
   - device: 0123456789abcdef0123456789abcdef
     name: Road 9 Hillside
+```
+
+A station that has no grip or road surface sensor, without them, so the card is a row lower:
+
+```yaml
+type: custom:road-conditions-card
+layout: station
+hide:
+  - grip
+  - road_surface
+stations:
+  - 3123456789abcdef0123456789abcdef
 ```
 
 The roads to work, a row each:
@@ -513,6 +556,17 @@ stations:
     name: Road 9 Hillside
   - device: 2123456789abcdef0123456789abcdef
     name: Road 3 Riverbend
+```
+
+The same roads as one line, which names the slipperiest:
+
+```yaml
+type: custom:road-conditions-card
+layout: line
+stations:
+  - 0123456789abcdef0123456789abcdef
+  - 1123456789abcdef0123456789abcdef
+  - 2123456789abcdef0123456789abcdef
 ```
 
 Home Assistant's own cards work too:
@@ -581,6 +635,24 @@ cards:
     grid_options:
       columns: 6
 ```
+
+## Upgrading from 1.6
+
+The integration needs nothing. A road conditions card with `height_mode`, `max_height`, `row_step` or
+`scroll_indicator` shows an error that names them until they are removed.
+
+- **A card with one station** showed that station's own view. It is now a list of one row, unless `layout: station`
+  is added.
+- **`height_mode: max` with `max_height`** becomes `list_rows`, the list's greatest height in rows of 64 pixels. The
+  card still follows its content.
+- **`height_mode: fixed` with `height`** keeps its `height`, from 184 pixels up, once `height_mode` is removed. Rows in
+  the layout tab of a sections view, or `rows` elsewhere, do the same in whole rows, where a row is 64 pixels less the
+  last one's 8. A `height` alone was already `fixed`, and carries over as it is.
+- **`row_step`** has nothing in its place. The card ends on whole rows.
+- **`scroll_indicator: fade`** becomes `hide_scrollbar: true`. The other two values have nothing in their place, as the
+  list now always fades its edge and shows its scrollbar.
+
+A list's rows have the road weather warning, and every text keeps to one line rather than wrapping.
 
 ## Upgrading from the separate road conditions card
 
@@ -656,28 +728,30 @@ npm run check
 committed to the repository. The card carries the integration's version from `manifest.json`. To have git refuse a
 commit whose built card doesn't match `frontend/`, run `git config core.hooksPath .githooks` once.
 
-| Path                                                                                                       | What it contains                                                            |
-| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `__init__.py`                                                                                              | Setup: one coordinator per feed                                             |
-| `config_flow.py`                                                                                           | The integration, feed, station and camera forms                             |
-| `coordinator.py`                                                                                           | Fetching feeds, and data shared between feeds                               |
-| `sensor.py`                                                                                                | The feed sensors and road weather station sensors                           |
-| `image.py`                                                                                                 | Weather camera image entities                                               |
-| `ships.py`, `trains.py`                                                                                    | Interpreting Digitraffic data and building feed items                       |
-| `station_departures.py`                                                                                    | Railway station departures and arrivals in the departures format            |
-| `traffic_messages.py`, `maintenance.py`, `road_conditions.py`, `weather_stations.py`, `weather_cameras.py` | The same for road data                                                      |
-| `geo.py`                                                                                                   | Areas, geometry tests and line simplification                               |
-| `cache.py`                                                                                                 | Caching station details                                                     |
-| `feed.py`                                                                                                  | Map Feed format building blocks                                             |
-| `nautical_warnings.py`                                                                                     | The same for Traficom's nautical warnings                                   |
-| `water_restrictions.py`                                                                                    | The same for Väylävirasto's water restriction areas                         |
-| `api.py`                                                                                                   | HTTP client for Digitraffic and for Traficom's and Väylävirasto's WFS       |
-| `services.py`                                                                                              | The composition action                                                      |
-| `texts.py`, `texts/<language>.json`                                                                        | Texts written into feeds                                                    |
-| `translations/<language>.json`                                                                             | Home Assistant UI texts                                                     |
-| `card.py`, `www/`                                                                                          | Serving the road conditions card and adding it to the dashboards' resources |
-| `frontend/`                                                                                                | The road conditions card's source, tests and build                          |
-| `docs/screenshots.json`                                                                                    | The made-up data the README's screenshots are taken from                    |
+| Path                                                                                                       | What it contains                                                                                |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `__init__.py`                                                                                              | Setup: one coordinator per feed                                                                 |
+| `config_flow.py`                                                                                           | The integration, feed, railway station, port, road weather station and camera forms             |
+| `coordinator.py`                                                                                           | Fetching feeds, and data shared between feeds                                                   |
+| `sensor.py`                                                                                                | The feed, railway station, port and road weather station sensors                                |
+| `binary_sensor.py`                                                                                         | A port's suspension                                                                             |
+| `image.py`                                                                                                 | Weather camera image entities                                                                   |
+| `ships.py`, `trains.py`                                                                                    | Interpreting Digitraffic data and building feed items                                           |
+| `station_departures.py`                                                                                    | Railway station departures and arrivals in the departures format                                |
+| `ports.py`                                                                                                 | A port's winter navigation restrictions and suspensions, and its calls in the departures format |
+| `traffic_messages.py`, `maintenance.py`, `road_conditions.py`, `weather_stations.py`, `weather_cameras.py` | The same for road data                                                                          |
+| `geo.py`                                                                                                   | Areas, geometry tests and line simplification                                                   |
+| `cache.py`                                                                                                 | Caching station details                                                                         |
+| `feed.py`                                                                                                  | Map Feed format building blocks                                                                 |
+| `nautical_warnings.py`                                                                                     | The same for Traficom's nautical warnings                                                       |
+| `water_restrictions.py`                                                                                    | The same for Väylävirasto's water restriction areas                                             |
+| `api.py`                                                                                                   | HTTP client for Digitraffic and for Traficom's and Väylävirasto's WFS                           |
+| `services.py`                                                                                              | The composition action                                                                          |
+| `texts.py`, `texts/<language>.json`                                                                        | Texts written into feeds                                                                        |
+| `translations/<language>.json`                                                                             | Home Assistant UI texts                                                                         |
+| `card.py`, `www/`                                                                                          | Serving the road conditions card and adding it to the dashboards' resources                     |
+| `frontend/`                                                                                                | The road conditions card's source, tests and build                                              |
+| `docs/screenshots.json`                                                                                    | The made-up data the README's screenshots are taken from                                        |
 
 ## Contributing
 

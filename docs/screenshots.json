@@ -999,19 +999,6 @@
             }
         },
         {
-            "name": "road-conditions-one-station",
-            "width": 500,
-            "card": {
-                "type": "custom:road-conditions-card",
-                "stations": [
-                    {
-                        "device": "hillside",
-                        "name": "Road 9 Hillside"
-                    }
-                ]
-            }
-        },
-        {
             "name": "road-conditions-stations",
             "width": 500,
             "card": {
@@ -1034,23 +1021,25 @@
             }
         },
         {
-            "name": "road-conditions-narrow",
-            "width": 240,
+            "name": "road-conditions-one-station",
+            "width": 500,
             "card": {
                 "type": "custom:road-conditions-card",
+                "layout": "station",
                 "stations": [
                     {
-                        "device": "riverbend",
-                        "name": "Road 3 Riverbend"
+                        "device": "hillside",
+                        "name": "Road 9 Hillside"
                     }
                 ]
             }
         },
         {
-            "name": "road-conditions-narrow-stations",
-            "width": 240,
+            "name": "road-conditions-line",
+            "width": 500,
             "card": {
                 "type": "custom:road-conditions-card",
+                "layout": "line",
                 "stations": [
                     {
                         "device": "lakeview",
@@ -1068,15 +1057,20 @@
             }
         },
         {
-            "name": "road-conditions-wide",
-            "width": 980,
+            "name": "road-conditions-trimmed",
+            "width": 500,
             "card": {
                 "type": "custom:road-conditions-card",
+                "layout": "station",
                 "stations": [
                     {
                         "device": "lakeview",
                         "name": "Road 12 Lakeview"
                     }
+                ],
+                "hide": [
+                    "grip",
+                    "road_surface"
                 ]
             }
         }
