@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { precipitation, scale, showGusts, stationDevices, stationName, stationSensors, stationsOf } from "../src/stations";
+import {
+    leastGrip,
+    precipitation,
+    scale,
+    showGusts,
+    stationDevices,
+    stationName,
+    stationSensors,
+    stationsOf,
+    windText,
+} from "../src/stations";
 import type { HassEntity } from "../src/hass";
 import { DRY, SPARSE, hass } from "./fixtures";
 import type { Readings } from "./fixtures";
@@ -55,7 +65,8 @@ describe("stations", () => {
         ]);
         expect(scale("very_slippery").filter((part) => part.lit)).toHaveLength(1);
         expect(scale("good").every((part) => part.lit && part.condition === "good")).toBe(true);
-        expect(scale(undefined).some((part) => part.lit)).toBe(false);
+        // A grade the scale doesn't know yet lights nothing.
+        expect(scale("something_new").some((part) => part.lit)).toBe(false);
     });
 
     it("shows gusts only when they exceed the mean wind by 3 m/s, in whatever unit the sensors are", () => {
@@ -86,5 +97,22 @@ describe("stations", () => {
         expect(precipitation(undefined, "heavy_snow")).toEqual({ icon: "wi:snow", text: "heavy_snow_or_sleet", notable: true });
         expect(precipitation("something_new", "light")).toEqual({ icon: "wi:sprinkle", text: "rain", notable: false });
         expect(precipitation(undefined, "something_new")).toEqual({ icon: "wi:na", text: undefined, notable: false });
+    });
+
+    it("writes the wind with its gusts as one text when both end in the same unit, otherwise each with its own", () => {
+        expect(windText("3,1 m/s", "6,5 m/s", "m/s")).toBe("3,1 (6,5) m/s");
+        // As Home Assistant formats them, with a no-break space before the unit.
+        expect(windText("3,1\u00a0m/s", "6,5\u00a0m/s", "m/s")).toBe("3,1 (6,5)\u00a0m/s");
+        expect(windText("3,1 m/s", undefined, "m/s")).toBe("3,1 m/s");
+        expect(windText("3,1 m/s", "23,4 km/h", undefined)).toBe("3,1 m/s (23,4 km/h)");
+        // A unit Home Assistant writes elsewhere than at the end isn't taken apart.
+        expect(windText("m/s 3,1", "m/s 6,5", "m/s")).toBe("m/s 3,1 (m/s 6,5)");
+    });
+
+    it("finds the station with the least grip, the first of equals, and none when none is on the scale", () => {
+        expect(leastGrip(["good", "fair_winter", undefined, "slippery", "slippery"])).toBe(3);
+        expect(leastGrip(["good_winter", "good_winter"])).toBe(0);
+        expect(leastGrip([undefined, "unknown"])).toBe(-1);
+        expect(leastGrip([])).toBe(-1);
     });
 });

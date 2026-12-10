@@ -1,12 +1,28 @@
-import type { ScrollIndicator } from "./fade";
+import type { Field, Layout } from "./types";
 
 /** Replaced at build time with the integration's version in manifest.json. */
 declare const __CARD_VERSION__: string;
 
 export const CARD_VERSION = __CARD_VERSION__;
 
-/** A held card's stations show both their fading edges and a thin scrollbar. */
-export const DEFAULT_SCROLL_INDICATOR: ScrollIndicator = "both";
+export const LAYOUTS: readonly Layout[] = ["list", "station", "line"];
+
+export const FIELDS: readonly Field[] = [
+    "grip",
+    "road_warning",
+    "road_temperature",
+    "air_temperature",
+    "road_surface",
+    "wind",
+    "precipitation",
+    "visibility",
+];
+
+/** The list's greatest height in rows while the card follows its content: five rows, about four stations. */
+export const DEFAULT_LIST_ROWS = 5;
+
+/** The fewest rows the list can be held to: its header and one station. */
+export const LIST_MIN_ROWS = 3;
 
 /** The integration whose road weather stations the card shows. */
 export const PLATFORM = "digitraffic_live";
@@ -52,6 +68,8 @@ export const ICONS: Record<string, string> = {
     wind: "wi:strong-wind",
     visibility: "wi:fog",
     road_warning: "mdi:alert-outline",
+    station: "mdi:road-variant",
+    gusts: "mdi:windsock",
 };
 
 /** Icons for the type of precipitation, which the station's present weather sensor tells. */

@@ -3,26 +3,34 @@
         "name": "Keli",
         "description": "Tiesääasemien pito, lämpötilat, tienpinta, tuuli, sade ja näkyvyys",
         "invalid_configuration": "Virheellinen konfiguraatio. Lisää vähintään yksi tiesääasema.",
-        "invalid_height": "Virheellinen korkeus. Korkeuksien (height ja max_height) on oltava positiivisia lukuja pikseleinä, ja korkeustilan (height_mode) auto, fixed tai max.",
-        "invalid_row_step": "Virheellinen pyöristys. Pyöristyksen (row_step) on oltava full tai half.",
-        "invalid_scroll_indicator": "Virheellinen scroll_indicator. Sen on oltava both, fade tai scrollbar.",
+        "removed_options": "Nämä asetukset eivät ole enää käytössä, {options}. Poista ne. Lisätietoja README:n päivitysosiosta.",
+        "invalid_option": "Virheellinen asetus. layoutin on oltava list, station tai line, titlen ja iconin tekstiä, hide_scrollbarin true tai false, ja hiden lista, jossa voi olla grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation ja visibility.",
+        "invalid_rows": "Virheellinen rows. Sen on oltava kokonaisluku, vähintään {min}.",
+        "invalid_height": "Virheellinen height. Sen on oltava luku pikseleinä, vähintään {min}.",
+        "invalid_list_rows": "Virheellinen list_rows. Sen on oltava kokonaisluku, vähintään 1.",
         "station_without_device": "Virheellinen konfiguraatio. Jokaiselle asemalle tarvitaan laite (device).",
+        "one_station": "Yhden aseman asettelu näyttää yhden aseman. Poista ylimääräiset asemat tai valitse lista-asettelu.",
         "no_station": "Asemalta ei löytynyt sensoreita",
         "no_readings": "Asemalta ei juuri nyt saada lukemia"
     },
     "labels": {
+        "grip": "Pito",
         "road_temperature": "Tien lämpötila",
         "air_temperature": "Ilman lämpötila",
         "road_surface": "Tienpinta",
         "wind": "Tuuli",
+        "gusts": "Puuskat",
         "precipitation": "Sade",
         "visibility": "Näkyvyys",
         "road_warning": "Tiesäävaroitus"
     },
-    "scale": {
-        "very_slippery": "Erittäin liukas",
-        "winter": "Talvikeli",
-        "good": "Hyvä pito"
+    "tiles": {
+        "road": "Tie",
+        "air": "Ilma"
+    },
+    "line": {
+        "warnings_one": "Tiesäävaroitus 1 asemalla",
+        "warnings_other": "Tiesäävaroitus {count} asemalla"
     },
     "precipitation": {
         "none": "Pouta",
@@ -45,20 +53,24 @@
         "heavy_snow_or_sleet": "Runsas lumi/räntä"
     },
     "editor": {
+        "layout": "Asettelu",
+        "layout_list": "Lista",
+        "layout_station": "Yksi asema",
+        "layout_line": "Rivi",
         "title": "Otsikko",
+        "title_helper": "Välilyönti jättää otsikon pois. Ilman otsikkoa ja kuvaketta otsikkorivi piilotetaan kokonaan.",
+        "icon": "Kuvake",
         "stations": "Asemat",
-        "stations_helper": "Digitraffic Liven tiesääasemat. Kortilla on kaksi tilaa. Lisäämällä vain yhden aseman, näytetään kattavat tiedot väljemmällä asettelulla. Lisäämällä useamman aseman, näytetään tiedot tiivistettynä ja asemakohtaisesti rivitettynä.",
+        "stations_helper": "Digitraffic Liven tiesääasemat. Yksi asema -asettelu näyttää yhden aseman. Riviasettelu sallii monta asemaa ja näyttää sen, jolla on heikoin pito.",
         "device": "Tiesääasema",
         "name": "Nimi",
         "name_helper": "Korvaa aseman oman nimen",
-        "row_step": "Pyöristys osioihin jaetussa näkymässä",
-        "row_step_helper": "Automaattisella rivikorkeudella kortin korkeus pyöristetään ylöspäin kokonaisiin riveihin, tai tilan säästämiseksi puolikkaisiin riveihin.",
-        "row_step_full": "Kokonaisiin riveihin",
-        "row_step_half": "Puolikkaisiin riveihin",
-        "scroll_indicator": "Vieritys",
-        "scroll_indicator_helper": "Näkyy, kun kortin korkeus on rajattu eikä koko sisältö mahdu siihen",
-        "scroll_indicator_both": "Häivytetty reuna ja vierityspalkki",
-        "scroll_indicator_fade": "Häivytetty reuna",
-        "scroll_indicator_scrollbar": "Vierityspalkki"
+        "list_rows": "Listan suurin korkeus riveinä",
+        "list_rows_helper": "Riveillä tarkoitetaan osiot-näkymän rivikäsitettä. Tarkoitettu käytettäväksi, kun kortin korkeus säätyy automaattisesti. Tällä asetuksella voit rajoittaa kortin enimmäiskorkeutta.",
+        "shown": "Näytettävät tiedot",
+        "interactions": "Toiminnot",
+        "tap_action": "Napautus",
+        "hold_action": "Pitkä painallus",
+        "double_tap_action": "Kaksoisnapautus"
     }
 }

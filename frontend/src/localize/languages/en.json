@@ -3,26 +3,34 @@
         "name": "Road conditions",
         "description": "Grip, temperatures, road surface, wind, rain and visibility from road weather stations",
         "invalid_configuration": "Invalid configuration. Add at least one road weather station.",
-        "invalid_height": "Invalid height. height and max_height must be positive numbers of pixels, and height_mode auto, fixed or max.",
-        "invalid_row_step": "Invalid rounding. row_step must be full or half.",
-        "invalid_scroll_indicator": "Invalid scroll_indicator. It must be both, fade or scrollbar.",
+        "removed_options": "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
+        "invalid_option": "Invalid option. layout must be list, station or line, title and icon text, hide_scrollbar true or false, and hide a list of grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation and visibility.",
+        "invalid_rows": "Invalid rows. It must be a whole number of at least {min}.",
+        "invalid_height": "Invalid height. It must be a number of pixels, at least {min}.",
+        "invalid_list_rows": "Invalid list_rows. It must be a whole number of at least 1.",
         "station_without_device": "Invalid configuration. Every station needs its device.",
+        "one_station": "The One station layout shows one station. Remove the extra stations, or choose the List layout.",
         "no_station": "No sensors found for this station",
         "no_readings": "No readings from this station right now"
     },
     "labels": {
+        "grip": "Grip",
         "road_temperature": "Road temperature",
         "air_temperature": "Air temperature",
         "road_surface": "Road surface",
         "wind": "Wind",
+        "gusts": "Gusts",
         "precipitation": "Precipitation",
         "visibility": "Visibility",
         "road_warning": "Road weather warning"
     },
-    "scale": {
-        "very_slippery": "Very slippery",
-        "winter": "Winter road",
-        "good": "Good grip"
+    "tiles": {
+        "road": "Road",
+        "air": "Air"
+    },
+    "line": {
+        "warnings_one": "A road weather warning at 1 station",
+        "warnings_other": "A road weather warning at {count} stations"
     },
     "precipitation": {
         "none": "No rain",
@@ -45,20 +53,24 @@
         "heavy_snow_or_sleet": "Heavy snow/sleet"
     },
     "editor": {
+        "layout": "Layout",
+        "layout_list": "List",
+        "layout_station": "One station",
+        "layout_line": "Line",
         "title": "Title",
+        "title_helper": "A space leaves the title out. With no title and no icon the header is hidden altogether.",
+        "icon": "Icon",
         "stations": "Stations",
-        "stations_helper": "Road weather stations of Digitraffic Live. The card has two modes. With a single station, it shows full details in a roomier layout. With several stations, it shows the details condensed, one row per station.",
+        "stations_helper": "Road weather stations of Digitraffic Live. The One station layout shows a single station. The Line layout takes several stations and shows the one with the least grip.",
         "device": "Road weather station",
         "name": "Name",
         "name_helper": "Replaces the station's own name",
-        "row_step": "Rounding in a sections view",
-        "row_step_helper": "With automatic row height, the card's height is rounded up to whole rows, or to half rows to save space.",
-        "row_step_full": "Whole rows",
-        "row_step_half": "Half rows",
-        "scroll_indicator": "Scrolling",
-        "scroll_indicator_helper": "Shown when the card's height is limited and its content doesn't all fit",
-        "scroll_indicator_both": "Faded edge and scrollbar",
-        "scroll_indicator_fade": "Faded edge",
-        "scroll_indicator_scrollbar": "Scrollbar"
+        "list_rows": "Greatest height of the list, in rows",
+        "list_rows_helper": "The rows are those of a sections view. Meant for a card whose height adjusts by itself. With this you can limit how tall the card gets.",
+        "shown": "Shown data",
+        "interactions": "Interactions",
+        "tap_action": "Tap",
+        "hold_action": "Hold",
+        "double_tap_action": "Double tap"
     }
 }

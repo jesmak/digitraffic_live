@@ -183,7 +183,7 @@ def message_status(start: str | None, texts: Texts, now: datetime) -> str:
 
 
 def working_hours(hours: Any, texts: Texts) -> str:
-    """ "Mon–Fri 18.00–06.00; Sat 08.00–16.00", days with the same hours together."""
+    """ "Mon–Fri 18.00–06.00 · Sat 08.00–16.00", days with the same hours together."""
     if not isinstance(hours, list):
         return ""
     by_time: dict[tuple[str, str], list[int]] = {}
@@ -269,7 +269,7 @@ def join_quantity(name: str, quantity: Any, unit: Any, texts: Texts) -> str:
 
 
 def itinerary_text(segment: Any, texts: Texts) -> str:
-    """An exempted transport's current legs: "Road 28: Kärsämäki – Mainua; Road 5: Mainua – Kajaani"."""
+    """An exempted transport's current legs: "Road 28: Kärsämäki – Mainua · Road 5: Mainua – Kajaani"."""
     if not isinstance(segment, Mapping):
         return ""
     legs = []

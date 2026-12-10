@@ -776,7 +776,7 @@
       "message": "Digitraffic Live ei ole käytössä."
     },
     "request_failed": {
-      "message": "Digitraffic-pyyntö epäonnistui: {error}"
+      "message": "Digitraffic-pyyntö epäonnistui ({error})"
     }
   },
   "entity": {
