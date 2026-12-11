@@ -690,7 +690,7 @@ export class RoadConditionsCard extends LitElement {
         ].filter((part) => part !== undefined);
         const spoken = [station.name, this.gradeText(station), temperature?.spoken, warned ? warnings : ""].filter(Boolean).join(", ");
         return html`<ha-card class="line" lang=${this.textLanguage()}>
-            <div class="look-line">
+            <div class="look-line look-line-inset">
                 <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
                 <span class="look-line-main" title=${station.name}>${station.name}</span>
                 <button
