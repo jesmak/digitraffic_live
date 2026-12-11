@@ -1503,6 +1503,12 @@ var lookLine = /* @__PURE__ */ (() => i`
         padding: 12px;
     }
 
+    /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
+       card's inside and its content sits below the middle. */
+    .look-line.look-line-inset {
+        height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+    }
+
     .look-line-main {
         flex: 0 1 auto;
         min-width: 0;
@@ -2863,7 +2869,7 @@ var RoadConditionsCard = class extends i4 {
     ].filter((part) => part !== void 0);
     const spoken = [station.name, this.gradeText(station), temperature?.spoken, warned ? warnings : ""].filter(Boolean).join(", ");
     return b2`<ha-card class="line" lang=${this.textLanguage()}>
-            <div class="look-line">
+            <div class="look-line look-line-inset">
                 <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
                 <span class="look-line-main" title=${station.name}>${station.name}</span>
                 <button
