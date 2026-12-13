@@ -2520,7 +2520,7 @@ var RoadConditionsCard = class extends i4 {
   }
   shouldUpdate(changed) {
     const previous = changed.get("hass");
-    if (!this.config || !this.hass || changed.size > 1 || !changed.has("hass") || !previous) {
+    if (!this.observed || !this.config || !this.hass || changed.size > 1 || !changed.has("hass") || !previous) {
       return true;
     }
     if (previous.entities !== this.hass.entities || previous.devices !== this.hass.devices) {

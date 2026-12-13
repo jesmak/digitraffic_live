@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/road-conditions-card";
 import type { RoadConditionsCard } from "../src/road-conditions-card";
@@ -37,6 +37,28 @@ const THREE = { "station-a": DRY, "station-b": SPARSE, "station-c": SNOW };
 describe("road-conditions-card", () => {
     afterEach(() => {
         document.body.innerHTML = "";
+    });
+
+    it("follows its size again after a move that also hands it a new hass", async () => {
+        const observed: Element[] = [];
+        vi.stubGlobal(
+            "ResizeObserver",
+            class {
+                observe = (element: Element) => observed.push(element);
+                unobserve = () => undefined;
+                disconnect = () => observed.splice(0);
+            },
+        );
+        const element = await card(hass(THREE), {});
+        vi.unstubAllGlobals();
+        const shown = element.shadowRoot!.querySelector("ha-card");
+        expect(observed).toContain(shown);
+        element.remove();
+        expect(observed).toHaveLength(0);
+        document.body.append(element);
+        element.hass = { ...element.hass! };
+        await element.updateComplete;
+        expect(observed).toContain(shown);
     });
 
     describe("configuration", () => {

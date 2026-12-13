@@ -265,7 +265,8 @@ export class RoadConditionsCard extends LitElement {
 
     protected shouldUpdate(changed: PropertyValues): boolean {
         const previous = changed.get("hass") as HomeAssistant | undefined;
-        if (!this.config || !this.hass || changed.size > 1 || !changed.has("hass") || !previous) {
+        // A card moved to another place starts following its size again at its next render.
+        if (!this.observed || !this.config || !this.hass || changed.size > 1 || !changed.has("hass") || !previous) {
             return true;
         }
         if (previous.entities !== this.hass.entities || previous.devices !== this.hass.devices) {
