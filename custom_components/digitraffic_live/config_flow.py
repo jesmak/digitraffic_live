@@ -61,10 +61,12 @@ from .const import (
     CONF_ROUTE,
     CONF_ROUTE_HOURS,
     CONF_SHIP_TYPES,
+    CONF_SHOW_ROUTE_AHEAD,
     CONF_SHOW_ROUTES,
     CONF_STATION,
     CONF_STOPS_AT,
     CONF_TASKS,
+    CONF_TRAIL_MINUTES,
     CONF_UPCOMING_DAYS,
     CONF_USE_AREA,
     CONF_WINTER_LOCATION,
@@ -76,6 +78,7 @@ from .const import (
     DEFAULT_ROUTE_HOURS,
     DEFAULT_SHIP_MAX_AGE_MINUTES,
     DEFAULT_TRAFFIC_MESSAGE_REFRESH_SECONDS,
+    DEFAULT_TRAIL_MINUTES,
     DEFAULT_TRAIN_MAX_AGE_MINUTES,
     DEFAULT_UPCOMING_DAYS,
     DEFAULT_WATER_RESTRICTION_REFRESH_SECONDS,
@@ -86,6 +89,7 @@ from .const import (
     DOMAIN,
     LANGUAGES,
     MAX_DEPARTURES,
+    MAX_TRAIL_MINUTES,
     MIN_REFRESH_SECONDS,
     SUBENTRY_NAUTICAL_WARNINGS,
     SUBENTRY_PORT,
@@ -118,6 +122,9 @@ DEFAULT_NAUTICAL_WARNING_RADIUS_M = 50_000
 DEFAULT_WATER_RESTRICTION_RADIUS_M = 30_000
 
 MAX_AGE_SELECTOR = NumberSelector(NumberSelectorConfig(min=1, max=240, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX))
+TRAIL_SELECTOR = NumberSelector(
+    NumberSelectorConfig(min=0, max=MAX_TRAIL_MINUTES, step=1, unit_of_measurement="min", mode=NumberSelectorMode.BOX)
+)
 REFRESH_SELECTOR = NumberSelector(
     NumberSelectorConfig(min=MIN_REFRESH_SECONDS, max=3600, step=1, unit_of_measurement="s", mode=NumberSelectorMode.BOX)
 )
@@ -285,6 +292,8 @@ class TrainFeedFlow(FeedFlow):
                 vol.Required(CONF_USE_AREA): BooleanSelector(),
                 vol.Optional(CONF_AREA): LocationSelector(LocationSelectorConfig(radius=True, icon="mdi:train")),
                 vol.Required(CONF_MAX_AGE_MINUTES): MAX_AGE_SELECTOR,
+                vol.Required(CONF_TRAIL_MINUTES): TRAIL_SELECTOR,
+                vol.Required(CONF_SHOW_ROUTE_AHEAD): BooleanSelector(),
                 vol.Required(CONF_REFRESH_SECONDS): REFRESH_SELECTOR,
             }
         )
@@ -294,6 +303,8 @@ class TrainFeedFlow(FeedFlow):
             CONF_USE_AREA: False,
             CONF_AREA: self.home_area(DEFAULT_TRAIN_RADIUS_M),
             CONF_MAX_AGE_MINUTES: DEFAULT_TRAIN_MAX_AGE_MINUTES,
+            CONF_TRAIL_MINUTES: DEFAULT_TRAIL_MINUTES,
+            CONF_SHOW_ROUTE_AHEAD: False,
             CONF_REFRESH_SECONDS: DEFAULT_REFRESH_SECONDS,
         }
 

@@ -32,6 +32,8 @@ TRAIN_FEED = {
     "use_area": False,
     "area": HAMINA_AREA,
     "max_age_minutes": 15,
+    "trail_minutes": 30,
+    "show_route_ahead": True,
     "refresh_seconds": 60,
 }
 
@@ -115,6 +117,7 @@ async def test_train_feed_validation_and_creation(hass: HomeAssistant, digitraff
 
     subentry = next(iter(entry.subentries.values()))
     assert subentry.data["route"] == ["LR"]
+    assert (subentry.data["trail_minutes"], subentry.data["show_route_ahead"]) == (30, True)
     assert "area" not in subentry.data, "the area is dropped when it's not in use"
     assert hass.states.get("sensor.trains_hki_lr").state == "1"
 

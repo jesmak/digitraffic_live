@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -89,6 +90,7 @@ VESSELS: dict[int, dict[str, Any]] = {
 
 def running_trains() -> dict[str, Any]:
     now = dt_util.utcnow().isoformat()
+    later = (dt_util.utcnow() + timedelta(minutes=20)).isoformat()
     return {
         "data": {
             "currentlyRunningTrains": [
@@ -98,11 +100,20 @@ def running_trains() -> dict[str, Any]:
                     "cancelled": False,
                     "trainType": {"name": "IC", "trainCategory": {"name": "Long-distance"}},
                     "trainLocations": [{"speed": 113, "timestamp": now, "location": [27.3, 60.9]}],
-                    "last": [{"station": {"name": "Kaitjärvi"}, "differenceInMinutes": 11, "actualTime": now}],
+                    "last": [
+                        {
+                            "station": {"name": "Kaitjärvi", "shortCode": "KTJ"},
+                            "type": "DEPARTURE",
+                            "scheduledTime": now,
+                            "differenceInMinutes": 11,
+                            "actualTime": now,
+                        }
+                    ],
                     "next": [
                         {
-                            "station": {"name": "Kouvola asema"},
-                            "scheduledTime": now,
+                            "station": {"name": "Kouvola asema", "shortCode": "KV", "location": [26.7, 60.87]},
+                            "type": "ARRIVAL",
+                            "scheduledTime": later,
                             "differenceInMinutes": 11,
                             "commercialTrack": "6",
                         }

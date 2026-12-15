@@ -98,6 +98,8 @@
             "use_area": "Limit to an area",
             "area": "Area",
             "max_age_minutes": "Maximum position age",
+            "trail_minutes": "Trail length",
+            "show_route_ahead": "Route ahead",
             "refresh_seconds": "Update interval"
           },
           "data_description": {
@@ -105,7 +107,9 @@
             "route": "Only trains that stop at every chosen station, e.g. Lappeenranta, or Helsinki and Lappeenranta.",
             "categories": "Leave empty for all categories.",
             "area": "Used only when \"Limit to an area\" is on.",
-            "max_age_minutes": "Trains whose latest position is older than this are left out."
+            "max_age_minutes": "Trains whose latest position is older than this are left out.",
+            "trail_minutes": "The selected train's trail on the map shows the track it has run along over the set number of minutes. 0 leaves trails out.",
+            "show_route_ahead": "A dashed straight line from the selected train through its coming stops"
           }
         },
         "reconfigure": {
@@ -118,6 +122,8 @@
             "use_area": "Limit to an area",
             "area": "Area",
             "max_age_minutes": "Maximum position age",
+            "trail_minutes": "Trail length",
+            "show_route_ahead": "Route ahead",
             "refresh_seconds": "Update interval"
           },
           "data_description": {
@@ -125,7 +131,9 @@
             "route": "Only trains that stop at every chosen station, e.g. Lappeenranta, or Helsinki and Lappeenranta.",
             "categories": "Leave empty for all categories.",
             "area": "Used only when \"Limit to an area\" is on.",
-            "max_age_minutes": "Trains whose latest position is older than this are left out."
+            "max_age_minutes": "Trains whose latest position is older than this are left out.",
+            "trail_minutes": "The selected train's trail on the map shows the track it has run along over the set number of minutes. 0 leaves trails out.",
+            "show_route_ahead": "A dashed straight line from the selected train through its coming stops"
           }
         }
       },

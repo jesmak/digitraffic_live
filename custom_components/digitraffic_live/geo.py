@@ -150,12 +150,10 @@ def round_position(position: Position) -> list[float]:
     return [round(float(position[0]), COORDINATE_DECIMALS), round(float(position[1]), COORDINATE_DECIMALS)]
 
 
-def simplify_path(path: Sequence[Position], tolerance_km: float) -> list[list[float]]:
-    """Douglas–Peucker: leaves out points closer than the tolerance to the simplified line.
-
-    Road geometries from Digitraffic can have thousands of points; a map needs a
-    few dozen. The result is rounded and has no repeated points.
-    """
+def simplified_indexes(path: Sequence[Position], tolerance_km: float) -> list[int]:
+    """Douglas–Peucker: the indexes of the positions to keep, without those closer than the tolerance to the simplified
+    line and those that round to the same place as the one kept before."""
+    keep = [True] * len(path)
     if len(path) > 2:
         projection = LocalProjection(float(path[0][1]), float(path[0][0]))
         points = [projection.project(position) for position in path]
@@ -172,14 +170,21 @@ def simplify_path(path: Sequence[Position], tolerance_km: float) -> list[list[fl
             if farthest >= 0:
                 keep[farthest] = True
                 stack.extend(((start, farthest), (farthest, end)))
-        path = [position for position, kept in zip(path, keep, strict=True) if kept]
 
-    result: list[list[float]] = []
-    for position in path:
-        rounded = round_position(position)
-        if not result or rounded != result[-1]:
-            result.append(rounded)
+    result: list[int] = []
+    for index, kept in enumerate(keep):
+        if kept and (not result or round_position(path[index]) != round_position(path[result[-1]])):
+            result.append(index)
     return result
+
+
+def simplify_path(path: Sequence[Position], tolerance_km: float) -> list[list[float]]:
+    """The path simplified and rounded, without repeated points.
+
+    Road geometries from Digitraffic can have thousands of points; a map needs a
+    few dozen.
+    """
+    return [round_position(path[index]) for index in simplified_indexes(path, tolerance_km)]
 
 
 def simplify_geometry(geometry: Mapping[str, Any] | None, tolerance_km: float) -> dict[str, Any] | None:
