@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 from types import MappingProxyType
+from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -13,10 +15,11 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.digitraffic_live import sensor
+from custom_components.digitraffic_live import sensor, ship_trails
 from custom_components.digitraffic_live.api import MARINE_API, RAILWAY_API
 from custom_components.digitraffic_live.const import DOMAIN
 from custom_components.digitraffic_live.coordinator import WeatherCameraCoordinator, WeatherStationCoordinator
@@ -138,6 +141,62 @@ async def test_feeds_create_map_feed_sensors(hass: HomeAssistant, digitraffic_ap
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+def ship_feed_entry(hass: HomeAssistant, trail_minutes: int) -> MockConfigEntry:
+    data = {"area": HAMINA_AREA, "include_moored": True, "icebreakers": False, "max_age_minutes": 30, "refresh_seconds": 60}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Digitraffic",
+        data={"language": "en"},
+        subentries_data=[
+            ConfigSubentryData(
+                subentry_type="ships", title="Ships", unique_id=None, data=data | {"trail_minutes": trail_minutes}, subentry_id="ships"
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def test_ship_trails_are_kept_over_a_restart(
+    hass: HomeAssistant, digitraffic_api: AiohttpClientMocker, hass_storage: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = dt_util.utcnow().timestamp() - 120
+    hass_storage[f"{DOMAIN}.ship_trails"] = {"version": 1, "data": {"ships": {"ship:111": [[before, 27.16, 60.53]]}}}
+    entry = ship_feed_entry(hass, 60)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.ships")
+    assert state.state == "2", "a trail isn't a ship"
+    trail = next(feature for feature in state.attributes["geojson"]["features"] if feature["id"] == "ship:111/trail")
+    assert trail["geometry"]["coordinates"] == [[27.16, 60.53], [27.17, 60.53]]
+
+    def saved() -> int:
+        return len(hass_storage[f"{DOMAIN}.ship_trails"]["data"]["ships"]["ship:111"])
+
+    assert saved() == 1, "not written at every update"
+    monkeypatch.setattr(ship_trails, "SAVE_SECONDS", 0)
+    await entry.runtime_data.coordinators["ships"].async_refresh()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=1))
+    await hass.async_block_till_done()
+    assert saved() == 2
+
+    hass_storage.clear()
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert saved() == 2, "written when the entry is unloaded, as before a reload"
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert f"{DOMAIN}.ship_trails" not in hass_storage
+
+
+async def test_turning_ship_trails_off_removes_the_saved_ones(
+    hass: HomeAssistant, digitraffic_api: AiohttpClientMocker, hass_storage: dict[str, Any]
+) -> None:
+    hass_storage[f"{DOMAIN}.ship_trails"] = {"version": 1, "data": {"ships": {"ship:111": [[0, 27.16, 60.53]]}}}
+    entry = ship_feed_entry(hass, 0)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    assert f"{DOMAIN}.ship_trails" not in hass_storage
 
 
 async def test_devices_without_a_subentry_are_removed(hass: HomeAssistant, digitraffic_api: AiohttpClientMocker) -> None:

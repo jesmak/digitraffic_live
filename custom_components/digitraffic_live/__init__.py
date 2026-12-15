@@ -23,9 +23,10 @@ from .api import DigitrafficClient, DigitrafficError
 from .cache import DetailCache
 from .card import async_add_card_resource, async_remove_card_resource, async_serve_card
 from .const import CONF_LANGUAGE, DOMAIN, LANGUAGES
-from .coordinator import COORDINATORS, DigitrafficConfigEntry, DigitrafficRuntimeData, PeriodicValue
+from .coordinator import COORDINATORS, DigitrafficConfigEntry, DigitrafficRuntimeData, PeriodicValue, ShipFeedCoordinator
 from .ports import PortIndex, WinterLocation, port_index, winter_locations
 from .services import async_setup_services
+from .ship_trails import ShipTrailStore
 from .ships import VesselRegister, icebreaker_mmsis
 from .station_departures import station_name_index
 from .texts import async_load_texts
@@ -112,6 +113,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry) 
         if coordinator_class := COORDINATORS.get(subentry.subentry_type):
             entry.runtime_data.coordinators[subentry.subentry_id] = coordinator_class(hass, entry, subentry)
 
+    ship_trails = {
+        subentry_id: coordinator.trails
+        for subentry_id, coordinator in entry.runtime_data.coordinators.items()
+        if isinstance(coordinator, ShipFeedCoordinator) and coordinator.trails is not None
+    }
+    entry.runtime_data.ship_trails = ShipTrailStore(hass, ship_trails)
+    await entry.runtime_data.ship_trails.async_load()
+
     # A feed that fails becomes unavailable and keeps retrying; it doesn't stop the others from loading.
     await asyncio.gather(*(coordinator.async_refresh() for coordinator in entry.runtime_data.coordinators.values()))
 
@@ -137,8 +146,13 @@ async def async_reload_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry) -> bool:
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded and entry.runtime_data.ship_trails:
+        # Setting the entry up again, as after any change to a feed, reads them back.
+        await entry.runtime_data.ship_trails.async_save()
+    return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry) -> None:
     await async_remove_card_resource(hass)
+    await ShipTrailStore(hass, {}).async_remove()

@@ -14,10 +14,12 @@ from custom_components.digitraffic_live.ships import (
     icebreaker_mmsis,
     is_stationary,
     navigation_status_key,
+    ship_gap_km,
     ship_heading,
     ship_type,
 )
 from custom_components.digitraffic_live.texts import load_texts
+from custom_components.digitraffic_live.trails import Trails
 
 from .conftest import HAMINA_AREA, VESSELS, ais_locations, now_ms
 
@@ -29,6 +31,7 @@ def config(**overrides: Any) -> ShipFeedConfig:
         "ship_types": None,
         "include_moored": True,
         "icebreakers": False,
+        "trail_minutes": 0,
     }
     return ShipFeedConfig(**(values | overrides))
 
@@ -169,3 +172,35 @@ async def test_filters_skip_icebreakers() -> None:
     for filtered in (config(include_moored=False), config(ship_types=frozenset({"pilot"}))):
         assert kinds(filtered, set()) == ["ship.pilot"]
         assert kinds(filtered, {222}) == ["ship.pilot", "ship.icebreaker"]
+
+
+def ship_trail(trails: Trails, ago_minutes: int, longitude: float, **props: Any) -> dict[str, Any] | None:
+    """The trail of a ship heard `ago_minutes` before now_ms()."""
+    received = now_ms() - ago_minutes * 60_000
+    position = {
+        "geometry": {"type": "Point", "coordinates": [longitude, 60.5]},
+        "properties": {"mmsi": 111, "sog": 10, "cog": 90, "heading": 90, "navStat": 0, "timestampExternal": received} | props,
+    }
+    trails.forget_old(received / 1000)
+    features = build_ship_features([position], VesselRegister(), set(), config(trail_minutes=60), load_texts("en"), trails)
+    assert features[0]["id"] == "ship:111"
+    return features[1] if len(features) > 1 else None
+
+
+def test_a_trail_grows_while_a_ship_sails_and_stays_behind_it_when_it_moors() -> None:
+    trails = Trails(60, 150, ship_gap_km(60))
+    assert ship_trail(trails, 30, 27.0) is None
+    trail = ship_trail(trails, 28, 27.01)
+    assert trail["id"] == "ship:111/trail"
+    assert trail["geometry"]["coordinates"] == [[27.0, 60.5], [27.01, 60.5]]
+    assert trail["properties"] == {"kind": "ship.other", "point": "ship:111", "selected_only": True}
+
+    moored = {"sog": 0, "navStat": 5}
+    ship_trail(trails, 20, 27.012, **moored)
+    trail = ship_trail(trails, 10, 27.011, **moored)
+    assert trail["geometry"]["coordinates"] == [[27.0, 60.5], [27.011, 60.5]], "no wandering at the quay"
+
+
+def test_a_slowly_updated_feed_allows_longer_steps_in_a_trail() -> None:
+    assert ship_gap_km(60) == 2
+    assert ship_gap_km(600) == 20

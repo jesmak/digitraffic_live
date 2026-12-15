@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -28,8 +28,9 @@ from .const import (
     SERVICE_GET_TRAIN_COMPOSITION,
 )
 from .feed import format_time, point_feature, row, shape_feature
-from .geo import Area, haversine_km, round_position, simplified_indexes
+from .geo import Area, round_position
 from .texts import Texts
+from .trails import TrailPoint, Trails
 
 # Category setting values and the names the railway API uses for them.
 TRAIN_CATEGORIES: dict[str, str] = {
@@ -52,19 +53,15 @@ CATEGORY_KINDS: dict[str, str] = {
 # Services listed in the composition, in display order. Each is also a text key.
 TRAIN_SERVICES = ("catering", "pet", "playground", "disabled", "luggage", "video")
 
-# Trains report their position about every three seconds, some more often. A trail keeps one this often.
-TRAIL_STEP_SECONDS = 10
 # The most past positions asked for each train: about six hours of them on a route, and an hour and a half for every
 # train in Finland, whose answer is 14 megabytes with that.
 MAX_POSITIONS = 7200
 MAX_POSITIONS_WITHOUT_ROUTE = 2000
 # Faster than any train in Finland, so a position that would take this is a GPS error.
 MAX_SPEED_KMH = 250
-# Between positions further apart than this, as after a tunnel, the trail has a gap instead of a straight line.
-TRAIL_GAP_KM = 2
-TRAIL_TOLERANCE_KM = 0.02
-# The trail fades out over the oldest part of its minutes, this share of them.
-TRAIL_FADE_SHARE = 0.2
+# Between positions further apart than this the trail has a gap instead of a straight line. A train's tracker can stand
+# still for minutes and then catch up, 20 km at most on the 80 trains looked at.
+TRAIL_GAP_KM = 25
 
 # One request returns everything a feed needs: positions, type, the last station
 # passed (with delay), the commercial stops without an actual time (with estimate
@@ -292,13 +289,6 @@ def composition_details(data: Mapping[str, Any] | None, texts: Texts) -> list[di
 # ---------------- routes ----------------
 
 
-@dataclass(frozen=True)
-class TrailPoint:
-    time: float
-    longitude: float
-    latitude: float
-
-
 def trail_point(location: Mapping[str, Any]) -> TrailPoint | None:
     coordinates = location.get("location") or []
     measured = dt_util.parse_datetime(location.get("timestamp") or "")
@@ -307,78 +297,29 @@ def trail_point(location: Mapping[str, Any]) -> TrailPoint | None:
     return TrailPoint(measured.timestamp(), float(coordinates[0]), float(coordinates[1]))
 
 
-def distance_km(a: TrailPoint, b: TrailPoint) -> float:
-    return haversine_km(a.latitude, a.longitude, b.latitude, b.longitude)
-
-
-@dataclass
-class TrainTrails:
+class TrainTrails(Trails):
     """Where each train has been in the last minutes, kept in memory between updates.
 
     The first update asks for the whole trail, the later ones only for the positions since the one before.
     """
 
-    minutes: int
-    max_positions: int = MAX_POSITIONS
-    points: dict[str, list[TrailPoint]] = field(default_factory=dict)
-    updated: float | None = None
+    def __init__(self, minutes: int, max_positions: int = MAX_POSITIONS) -> None:
+        super().__init__(minutes, MAX_SPEED_KMH, TRAIL_GAP_KM)
+        self.max_positions = max_positions
 
     def positions_needed(self, now: float) -> int:
         seconds = self.minutes * 60
         if self.updated is not None:
             seconds = min(seconds, now - self.updated)
-        # One for every two seconds, as some trains report more often than every three.
+        # One for every two seconds, as trains report about every three seconds, some more often.
         return min(self.max_positions, max(1, round(seconds / 2)))
 
     def update(self, trains: Sequence[Mapping[str, Any]], now: float) -> None:
         for train in trains:
-            trail = self.points.setdefault(train_id(train), [])
             # The newest comes first.
-            for location in reversed(train.get("trainLocations") or []):
-                point = trail_point(location)
-                if point is None:
-                    continue
-                if trail:
-                    elapsed = point.time - trail[-1].time
-                    if elapsed < TRAIL_STEP_SECONDS or distance_km(trail[-1], point) / elapsed * 3600 > MAX_SPEED_KMH:
-                        continue
-                trail.append(point)
-        cutoff = now - self.minutes * 60
-        kept = {key: [point for point in trail if point.time >= cutoff] for key, trail in self.points.items()}
-        self.points = {key: trail for key, trail in kept.items() if trail}
-        self.updated = now
-
-    def feature(self, key: str, kind: str, current: TrailPoint) -> dict[str, Any] | None:
-        """The train's trail as a line that ends at its current position, or None when it hasn't moved."""
-        points = list(self.points.get(key, ()))
-        if not points or current.time > points[-1].time:
-            points.append(current)
-        parts = [[points[0]]]
-        for point in points[1:]:
-            if distance_km(parts[-1][-1], point) > TRAIL_GAP_KM:
-                parts.append([])
-            parts[-1].append(point)
-
-        cutoff = (self.updated or 0) - self.minutes * 60
-        fade_seconds = self.minutes * 60 * TRAIL_FADE_SHARE
-        paths = []
-        opacities = []
-        for part in parts:
-            path = [(point.longitude, point.latitude) for point in part]
-            indexes = simplified_indexes(path, TRAIL_TOLERANCE_KM)
-            if len(indexes) < 2:
-                continue
-            paths.append([round_position(path[index]) for index in indexes])
-            opacities.append([round(min(1.0, max(0.0, (part[index].time - cutoff) / fade_seconds)), 2) for index in indexes])
-        if not paths:
-            return None
-        fades = any(opacity < 1 for part in opacities for opacity in part)
-        single = len(paths) == 1
-        return shape_feature(
-            f"{key}/trail",
-            {"type": "LineString", "coordinates": paths[0]} if single else {"type": "MultiLineString", "coordinates": paths},
-            {"kind": kind, "point": key, "selected_only": True, "opacities": (opacities[0] if single else opacities) if fades else None},
-        )
+            points = [trail_point(location) for location in reversed(train.get("trainLocations") or [])]
+            self.add(train_id(train), [point for point in points if point is not None])
+        self.forget_old(now)
 
 
 def route_ahead_feature(train: Mapping[str, Any], key: str, kind: str, current: TrailPoint) -> dict[str, Any] | None:

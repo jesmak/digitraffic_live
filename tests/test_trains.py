@@ -239,17 +239,34 @@ def test_a_feed_saved_without_the_trail_settings_has_neither() -> None:
     assert (saved.trail_minutes, saved.show_route_ahead) == (0, False)
 
 
-def test_a_gps_error_is_left_out_of_a_trail_and_a_tunnel_is_a_gap() -> None:
+def test_a_gps_error_is_left_out_of_a_trail_and_a_long_silence_is_a_gap() -> None:
     error = moving_train([(90, 27.0), (80, 27.1), (70, 27.005), (0, 27.02)])
     assert features_of(error, TrainTrails(10))["/trail"]["geometry"]["coordinates"] == [[27.0, 61.0], [27.02, 61.0]]
 
-    tunnel = moving_train([(480, 27.0), (420, 27.015), (60, 27.1), (0, 27.115)])
-    trail = features_of(tunnel, TrainTrails(8))["/trail"]
+    silent = moving_train([(480, 27.0), (420, 27.015), (60, 27.6), (0, 27.615)])
+    trail = features_of(silent, TrainTrails(8))["/trail"]
     assert trail["geometry"] == {
         "type": "MultiLineString",
-        "coordinates": [[[27.0, 61.0], [27.015, 61.0]], [[27.1, 61.0], [27.115, 61.0]]],
+        "coordinates": [[[27.0, 61.0], [27.015, 61.0]], [[27.6, 61.0], [27.615, 61.0]]],
     }
     assert trail["properties"]["opacities"] == [[0.0, 0.62], [1.0, 1.0]]
+
+
+def test_a_tracker_that_catches_up_after_repeating_an_old_position_keeps_its_trail() -> None:
+    # Digitraffic gives positions like these, with new times on an old position and then the real one.
+    train = moving_train([(90, 27.0), (60, 27.02), (30, 27.02), (20, 27.1), (10, 27.11), (0, 27.12)])
+    trails = TrainTrails(10)
+    assert features_of(train, trails)["/trail"]["geometry"]["coordinates"] == [[27.0, 61.0], [27.12, 61.0]]
+    [points] = trails.points.values()
+    assert [point.longitude for point in points] == [27.0, 27.02, 27.02, 27.1, 27.11, 27.12]
+
+
+def test_a_position_given_twice_does_not_confirm_itself() -> None:
+    trails = TrainTrails(10)
+    for _ in range(2):
+        features_of(moving_train([(90, 27.0), (60, 27.5)]), trails)
+    [points] = trails.points.values()
+    assert [point.longitude for point in points] == [27.0]
 
 
 def test_a_train_without_a_trail_yet_has_only_its_point() -> None:

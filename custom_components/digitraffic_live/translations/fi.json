@@ -44,13 +44,15 @@
             "include_moored": "Näytä myös kiinnittyneet ja ankkuroidut alukset",
             "icebreakers": "Korosta jäänmurtajat",
             "max_age_minutes": "Sijainnin enimmäisikä",
+            "trail_minutes": "Jäljen pituus",
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
             "name": "Myös syötteen sensorin nimi.",
             "ship_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
             "icebreakers": "Käyttää talvimerenkulun tietoja. Jäänmurtajat näytetään muista suodattimista riippumatta.",
-            "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+            "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
+            "trail_minutes": "Valitun aluksen jälki kartalla näyttää sen kulkeman reitin asetettujen minuuttien ajalta. Jäljet alkavat kertyä, kun ne otetaan käyttöön. 0 jättää jäljet pois."
           }
         },
         "reconfigure": {
@@ -63,13 +65,15 @@
             "include_moored": "Näytä myös kiinnittyneet ja ankkuroidut alukset",
             "icebreakers": "Korosta jäänmurtajat",
             "max_age_minutes": "Sijainnin enimmäisikä",
+            "trail_minutes": "Jäljen pituus",
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
             "name": "Myös syötteen sensorin nimi.",
             "ship_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
             "icebreakers": "Käyttää talvimerenkulun tietoja. Jäänmurtajat näytetään muista suodattimista riippumatta.",
-            "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+            "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
+            "trail_minutes": "Valitun aluksen jälki kartalla näyttää sen kulkeman reitin asetettujen minuuttien ajalta. Jäljet alkavat kertyä, kun ne otetaan käyttöön. 0 jättää jäljet pois."
           }
         }
       },

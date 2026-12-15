@@ -22,6 +22,7 @@ SHIP_FEED = {
     "include_moored": True,
     "icebreakers": True,
     "max_age_minutes": 30,
+    "trail_minutes": 60,
     "refresh_seconds": 60,
 }
 

@@ -21,11 +21,14 @@ from .const import (
     CONF_INCLUDE_MOORED,
     CONF_MAX_AGE_MINUTES,
     CONF_SHIP_TYPES,
+    CONF_TRAIL_MINUTES,
     DEFAULT_SHIP_MAX_AGE_MINUTES,
+    DEFAULT_TRAIL_MINUTES,
 )
 from .feed import iso_from_epoch_ms, point_feature, row
 from .geo import Area
 from .texts import Texts
+from .trails import TrailPoint, Trails
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +53,9 @@ ICEBREAKER_ACTIVITIES = frozenset({"LOC", "MOVE", "TRANS"})
 # For larger areas, one request for all of Finland is cheaper than a radius query.
 FULL_FETCH_RADIUS_KM = 250
 
+# Faster than any ship, so a position that would take this is an error.
+SHIP_MAX_SPEED_KMH = 150
+
 
 @dataclass(frozen=True)
 class ShipFeedConfig:
@@ -58,6 +64,7 @@ class ShipFeedConfig:
     ship_types: frozenset[str] | None  # None = all types
     include_moored: bool
     icebreakers: bool
+    trail_minutes: int  # 0 = no trails
 
     @classmethod
     def from_data(cls, data: Mapping[str, Any]) -> ShipFeedConfig:
@@ -69,6 +76,7 @@ class ShipFeedConfig:
             ship_types=ship_types or None,
             include_moored=bool(data.get(CONF_INCLUDE_MOORED, True)),
             icebreakers=bool(data.get(CONF_ICEBREAKERS, False)),
+            trail_minutes=int(data.get(CONF_TRAIL_MINUTES, DEFAULT_TRAIL_MINUTES)),
         )
 
 
@@ -236,6 +244,11 @@ class VesselRegister:
 # ---------------- building the feed ----------------
 
 
+def ship_gap_km(refresh_seconds: float) -> float:
+    """How far apart two positions can be without a gap in the trail: what a ship at 60 km/h sails in two updates."""
+    return max(2, 2 * 60 * refresh_seconds / 3600)
+
+
 async def fetch_ship_positions(client: DigitrafficClient, config: ShipFeedConfig, now_ms: int) -> list[dict[str, Any]]:
     """Recent AIS positions inside the area."""
     cutoff_ms = now_ms - config.max_age_minutes * 60_000
@@ -266,7 +279,9 @@ def build_ship_features(
     icebreakers: set[int],
     config: ShipFeedConfig,
     texts: Texts,
+    trails: Trails | None = None,
 ) -> list[dict[str, Any]]:
+    """A point for each ship, followed by its trail when the feed has them."""
     features = []
     for position in positions:
         props = position["properties"]
@@ -285,9 +300,10 @@ def build_ship_features(
         kind = "icebreaker" if is_icebreaker else category
         longitude, latitude = position["geometry"]["coordinates"][:2]
         knots = speed_knots(props)
+        key = f"ship:{mmsi}"
         features.append(
             point_feature(
-                f"ship:{mmsi}",
+                key,
                 latitude,
                 longitude,
                 {
@@ -302,6 +318,13 @@ def build_ship_features(
                 },
             )
         )
+        if trails is not None and (received_ms := props.get("timestampExternal")):
+            current = TrailPoint(received_ms / 1000, longitude, latitude)
+            # A moored ship's position wanders, which would only draw a tangle.
+            if not is_stationary(props):
+                trails.add(key, [current])
+            if trail := trails.feature(key, f"ship.{kind}", current):
+                features.append(trail)
     return features
 
 
