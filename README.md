@@ -84,7 +84,12 @@ Add with **Add ship feed** on the integration page. Every feed creates one senso
 | Include moored        | boolean | Include moored and anchored ships                                                | on          |
 | Highlight icebreakers | boolean | Uses winter navigation data. Icebreakers are shown whatever the type filters say | off         |
 | Maximum position age  | minutes | Ships whose latest position is older are left out                                | 30          |
+| Trail length          | minutes | How long a trail the selected ship has behind it, 0–360, where 0 leaves them out | 0           |
 | Update interval       | seconds | How often the feed is fetched, at least 30                                       | 60          |
+
+Digitraffic has only each ship's latest position, so a trail grows from when trails are turned on, with one position per
+update. Trails are kept over a restart. A shorter update interval follows a winding fairway more closely. Trails need
+map-feed-card 2.0.0 or newer, which shows them only while the ship is selected.
 
 ### Train feed
 
@@ -104,8 +109,8 @@ Add with **Add train feed** on the integration page. Choose route stations, an a
 
 A trail follows the train's GPS positions and fades out at its oldest end. On a route it is complete from the first
 update, as Digitraffic has the past positions too. Without route stations only about the last hour and a half is fetched
-at first, and a longer trail grows from there. Where a train had no GPS position for over two kilometres, as in a tunnel, the
-trail has a gap.
+at first, and a longer trail grows from there. Where a train's position stood still for a while and then caught up, the
+trail is a straight line, and where it was silent for over 25 kilometres, the trail has a gap.
 
 The route ahead is straight lines from stop to stop, not the track. Trails and the route ahead need map-feed-card 2.0.0
 or newer, which shows them only while the train is selected, as trains on the same track would cover each other's.
@@ -751,6 +756,7 @@ commit whose built card doesn't match `frontend/`, run `git config core.hooksPat
 | `binary_sensor.py`                                                                                         | A port's suspension                                                                             |
 | `image.py`                                                                                                 | Weather camera image entities                                                                   |
 | `ships.py`, `trains.py`                                                                                    | Interpreting Digitraffic data and building feed items                                           |
+| `trails.py`, `ship_trails.py`                                                                              | The trails behind ships and trains, and keeping the ships' over a restart                       |
 | `station_departures.py`                                                                                    | Railway station departures and arrivals in the departures format                                |
 | `ports.py`                                                                                                 | A port's winter navigation restrictions and suspensions, and its calls in the departures format |
 | `traffic_messages.py`, `maintenance.py`, `road_conditions.py`, `weather_stations.py`, `weather_cameras.py` | The same for road data                                                                          |

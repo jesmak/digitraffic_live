@@ -44,13 +44,15 @@
             "include_moored": "Include moored and anchored ships",
             "icebreakers": "Highlight icebreakers",
             "max_age_minutes": "Maximum position age",
+            "trail_minutes": "Trail length",
             "refresh_seconds": "Update interval"
           },
           "data_description": {
             "name": "Also the name of the feed's sensor.",
             "ship_types": "Leave empty for all types.",
             "icebreakers": "Uses winter navigation data. Icebreakers are shown whatever the other filters say.",
-            "max_age_minutes": "Ships whose latest position is older than this are left out."
+            "max_age_minutes": "Ships whose latest position is older than this are left out.",
+            "trail_minutes": "The selected ship's trail on the map shows where it has sailed over the set number of minutes. Trails grow from when they are turned on. 0 leaves trails out."
           }
         },
         "reconfigure": {
@@ -63,13 +65,15 @@
             "include_moored": "Include moored and anchored ships",
             "icebreakers": "Highlight icebreakers",
             "max_age_minutes": "Maximum position age",
+            "trail_minutes": "Trail length",
             "refresh_seconds": "Update interval"
           },
           "data_description": {
             "name": "Also the name of the feed's sensor.",
             "ship_types": "Leave empty for all types.",
             "icebreakers": "Uses winter navigation data. Icebreakers are shown whatever the other filters say.",
-            "max_age_minutes": "Ships whose latest position is older than this are left out."
+            "max_age_minutes": "Ships whose latest position is older than this are left out.",
+            "trail_minutes": "The selected ship's trail on the map shows where it has sailed over the set number of minutes. Trails grow from when they are turned on. 0 leaves trails out."
           }
         }
       },

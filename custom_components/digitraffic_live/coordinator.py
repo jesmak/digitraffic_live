@@ -54,7 +54,8 @@ from .maintenance import MaintenanceFeedConfig, build_maintenance_feed, fetch_ma
 from .nautical_warnings import NauticalWarningFeedConfig, build_nautical_warning_features, fetch_nautical_warnings
 from .ports import CALLS_AHEAD, CALLS_BEHIND, PortConfig, PortIndex, WinterLocation, build_port_calls
 from .road_conditions import RoadConditionFeedConfig, build_road_condition_features, count_poor, section_index
-from .ships import ShipFeedConfig, VesselRegister, build_ship_features, fetch_ship_positions
+from .ship_trails import ShipTrailStore
+from .ships import SHIP_MAX_SPEED_KMH, ShipFeedConfig, VesselRegister, build_ship_features, fetch_ship_positions, ship_gap_km
 from .station_departures import (
     ARRIVED_LISTED,
     FETCH_FACTOR,
@@ -65,6 +66,7 @@ from .station_departures import (
 )
 from .texts import Texts
 from .traffic_messages import TrafficMessageFeedConfig, build_traffic_message_features, fetch_traffic_messages
+from .trails import Trails
 from .trains import (
     MAX_POSITIONS,
     MAX_POSITIONS_WITHOUT_ROUTE,
@@ -165,6 +167,7 @@ class DigitrafficRuntimeData:
     # Every port's name, for where each ship comes from or goes to.
     port_index: PeriodicValue[PortIndex]
     coordinators: dict[str, SubentryCoordinator[Any]] = field(default_factory=dict)
+    ship_trails: ShipTrailStore | None = None
 
 
 type DigitrafficConfigEntry = ConfigEntry[DigitrafficRuntimeData]
@@ -234,6 +237,10 @@ class ShipFeedCoordinator(FeedCoordinator):
     def __init__(self, hass: HomeAssistant, entry: DigitrafficConfigEntry, subentry: ConfigSubentry) -> None:
         super().__init__(hass, entry, subentry)
         self.feed_config = ShipFeedConfig.from_data(subentry.data)
+        self.trails: Trails | None = None
+        if self.feed_config.trail_minutes:
+            gap_km = ship_gap_km(self.update_interval.total_seconds())
+            self.trails = Trails(self.feed_config.trail_minutes, SHIP_MAX_SPEED_KMH, gap_km)
 
     @property
     def area(self) -> Area | None:
@@ -245,7 +252,15 @@ class ShipFeedCoordinator(FeedCoordinator):
         positions = await fetch_ship_positions(runtime.client, self.feed_config, now_ms)
         await runtime.vessel_register.ensure(runtime.client, (int(position["properties"]["mmsi"]) for position in positions))
         icebreakers = await runtime.icebreakers.get() if self.feed_config.icebreakers else set()
-        return build_ship_features(positions, runtime.vessel_register, icebreakers, self.feed_config, runtime.texts)
+        if self.trails is None:
+            return build_ship_features(positions, runtime.vessel_register, icebreakers, self.feed_config, runtime.texts)
+        self.trails.forget_old(now_ms / 1000)
+        features = await self.hass.async_add_executor_job(
+            build_ship_features, positions, runtime.vessel_register, icebreakers, self.feed_config, runtime.texts, self.trails
+        )
+        if runtime.ship_trails:
+            runtime.ship_trails.async_updated()
+        return features
 
 
 class TrainFeedCoordinator(FeedCoordinator):

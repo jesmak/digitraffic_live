@@ -251,6 +251,7 @@ class ShipFeedFlow(FeedFlow):
                 vol.Required(CONF_INCLUDE_MOORED): BooleanSelector(),
                 vol.Required(CONF_ICEBREAKERS): BooleanSelector(),
                 vol.Required(CONF_MAX_AGE_MINUTES): MAX_AGE_SELECTOR,
+                vol.Required(CONF_TRAIL_MINUTES): TRAIL_SELECTOR,
                 vol.Required(CONF_REFRESH_SECONDS): REFRESH_SELECTOR,
             }
         )
@@ -261,6 +262,7 @@ class ShipFeedFlow(FeedFlow):
             CONF_INCLUDE_MOORED: True,
             CONF_ICEBREAKERS: False,
             CONF_MAX_AGE_MINUTES: DEFAULT_SHIP_MAX_AGE_MINUTES,
+            CONF_TRAIL_MINUTES: DEFAULT_TRAIL_MINUTES,
             CONF_REFRESH_SECONDS: DEFAULT_REFRESH_SECONDS,
         }
 
