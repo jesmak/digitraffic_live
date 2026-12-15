@@ -65,7 +65,16 @@ from .station_departures import (
 )
 from .texts import Texts
 from .traffic_messages import TrafficMessageFeedConfig, build_traffic_message_features, fetch_traffic_messages
-from .trains import PassengerNotices, TrainFeedConfig, build_train_features, build_train_query
+from .trains import (
+    MAX_POSITIONS,
+    MAX_POSITIONS_WITHOUT_ROUTE,
+    PassengerNotices,
+    TrainFeedConfig,
+    TrainTrails,
+    build_train_features,
+    build_train_query,
+    parse_running_trains,
+)
 from .water_restrictions import WaterRestrictionFeedConfig, build_water_restriction_features
 from .weather_cameras import (
     WeatherCameraFeedConfig,
@@ -243,8 +252,10 @@ class TrainFeedCoordinator(FeedCoordinator):
     def __init__(self, hass: HomeAssistant, entry: DigitrafficConfigEntry, subentry: ConfigSubentry) -> None:
         super().__init__(hass, entry, subentry)
         self.feed_config = TrainFeedConfig.from_data(subentry.data)
-        # The filters come from the settings and don't change, so the query is built once.
-        self._query = build_train_query(self.feed_config.route, self.feed_config.categories)
+        self._trails: TrainTrails | None = None
+        if self.feed_config.trail_minutes:
+            max_positions = MAX_POSITIONS if self.feed_config.route else MAX_POSITIONS_WITHOUT_ROUTE
+            self._trails = TrainTrails(self.feed_config.trail_minutes, max_positions)
 
     @property
     def area(self) -> Area | None:
@@ -252,9 +263,18 @@ class TrainFeedCoordinator(FeedCoordinator):
 
     async def _async_fetch_features(self) -> list[dict[str, Any]]:
         runtime = self.runtime
-        trains = await runtime.client.running_trains(self._query)
+        positions = self._trails.positions_needed(dt_util.utcnow().timestamp()) if self._trails else 1
+        raw = await runtime.client.running_trains(build_train_query(self.feed_config.route, self.feed_config.categories, positions))
         notices = await runtime.notices.get()
-        return build_train_features(trains, notices.trains, self.feed_config, runtime.texts, dt_util.utcnow())
+        return await self.hass.async_add_executor_job(self._build, raw, notices)
+
+    def _build(self, raw: bytes, notices: PassengerNotices) -> list[dict[str, Any]]:
+        """Run in an executor, as a first update's trails are megabytes of JSON."""
+        trains = parse_running_trains(raw)
+        now = dt_util.utcnow()
+        if self._trails:
+            self._trails.update(trains, now.timestamp())
+        return build_train_features(trains, notices.trains, self.feed_config, self.runtime.texts, now, self._trails)
 
 
 class TrafficMessageFeedCoordinator(FeedCoordinator):

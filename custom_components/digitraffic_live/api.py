@@ -106,12 +106,10 @@ class DigitrafficClient:
 
     # ---------------- railway ----------------
 
-    async def running_trains(self, query: str) -> list[dict[str, Any]]:
-        """Runs a `currentlyRunningTrains` GraphQL query and returns the trains."""
-        response = await self._request("POST", f"{RAILWAY_API}/v2/graphql/graphql", body={"query": query})
-        if errors := response.get("errors"):
-            raise DigitrafficError("; ".join(str(error.get("message")) for error in errors))
-        return (response.get("data") or {}).get("currentlyRunningTrains") or []
+    async def running_trains(self, query: str) -> bytes:
+        """Runs a `currentlyRunningTrains` GraphQL query and returns the answer as unparsed JSON, as with the trains' past
+        positions it can be megabytes."""
+        return await self._request("POST", f"{RAILWAY_API}/v2/graphql/graphql", body={"query": query}, raw=True)
 
     async def passenger_information(self) -> list[dict[str, Any]]:
         """Active passenger information messages."""

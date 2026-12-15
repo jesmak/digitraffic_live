@@ -23,7 +23,8 @@ for the same card.
 - **Ship feeds:** AIS positions inside an area, with names, types, destinations and draughts from the vessel
   register. Icebreakers can be highlighted.
 - **Train feeds:** GPS positions of running trains on a route or inside an area, with delays, the last station
-  passed, the next stop with track, passenger notices, and the composition when a popup is opened.
+  passed, the next stop with track, passenger notices, and the composition when a popup is opened. Optionally with the
+  track each train has run along, and the stops it has ahead.
 - **Traffic message feeds:** road works, traffic announcements and accidents, weight restrictions and exempted
   transports, with the stretch of road they cover, their times, working hours and restrictions.
 - **Road maintenance feeds:** snow ploughs, gritters and other maintenance vehicles on state roads, and optionally
@@ -97,7 +98,20 @@ Add with **Add train feed** on the integration page. Choose route stations, an a
 | Limit to an area     | boolean | Only trains inside the area                                                                    | off         |
 | Area                 | circle  | Centre and radius, picked on a map                                                             | home, 30 km |
 | Maximum position age | minutes | Trains whose latest position is older are left out                                             | 15          |
+| Trail length         | minutes | How long a trail the selected train has behind it, 0–360, where 0 leaves trails out            | 0           |
+| Route ahead          | boolean | A dashed line from the selected train through its coming stops                                 | off         |
 | Update interval      | seconds | How often the feed is fetched, at least 30                                                     | 60          |
+
+A trail follows the train's GPS positions and fades out at its oldest end. On a route it is complete from the first
+update, as Digitraffic has the past positions too. Without route stations only about the last hour and a half is fetched
+at first, and a longer trail grows from there. Where a train had no GPS position for over two kilometres, as in a tunnel, the
+trail has a gap.
+
+The route ahead is straight lines from stop to stop, not the track. Trails and the route ahead need map-feed-card 2.0.0
+or newer, which shows them only while the train is selected, as trains on the same track would cover each other's.
+
+Trails make a feed larger. With half an hour of them, a feed of every train in Finland grows by about 120 kB, which
+Home Assistant sends to every open dashboard at each update, so keep them short or the feed small.
 
 ### Traffic message feed
 

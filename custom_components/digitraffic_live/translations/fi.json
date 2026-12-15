@@ -98,6 +98,8 @@
             "use_area": "Rajaa alueeseen",
             "area": "Alue",
             "max_age_minutes": "Sijainnin enimmäisikä",
+            "trail_minutes": "Jäljen pituus",
+            "show_route_ahead": "Tuleva reitti",
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
@@ -105,7 +107,9 @@
             "route": "Vain junat, jotka pysähtyvät jokaisella valitulla asemalla, esim. Lappeenranta, tai Helsinki ja Lappeenranta.",
             "categories": "Jätä tyhjäksi, niin mukana ovat kaikki junatyypit.",
             "area": "Käytössä vain, kun \"Rajaa alueeseen\" on päällä.",
-            "max_age_minutes": "Junat, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+            "max_age_minutes": "Junat, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
+            "trail_minutes": "Valitun junan jälki kartalla näyttää sen kulkeman reitin asetettujen minuuttien ajalta. 0 jättää jäljet pois.",
+            "show_route_ahead": "Suora katkoviiva valitusta junasta sen tulevien pysähdysten kautta"
           }
         },
         "reconfigure": {
@@ -118,6 +122,8 @@
             "use_area": "Rajaa alueeseen",
             "area": "Alue",
             "max_age_minutes": "Sijainnin enimmäisikä",
+            "trail_minutes": "Jäljen pituus",
+            "show_route_ahead": "Tuleva reitti",
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
@@ -125,7 +131,9 @@
             "route": "Vain junat, jotka pysähtyvät jokaisella valitulla asemalla, esim. Lappeenranta, tai Helsinki ja Lappeenranta.",
             "categories": "Jätä tyhjäksi, niin mukana ovat kaikki junatyypit.",
             "area": "Käytössä vain, kun \"Rajaa alueeseen\" on päällä.",
-            "max_age_minutes": "Junat, joiden viimeisin sijainti on tätä vanhempi, jätetään pois."
+            "max_age_minutes": "Junat, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
+            "trail_minutes": "Valitun junan jälki kartalla näyttää sen kulkeman reitin asetettujen minuuttien ajalta. 0 jättää jäljet pois.",
+            "show_route_ahead": "Suora katkoviiva valitusta junasta sen tulevien pysähdysten kautta"
           }
         }
       },
