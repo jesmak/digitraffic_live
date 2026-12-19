@@ -10,7 +10,7 @@ import { LitElement, html, nothing, svg } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
-import { CARD_VERSION, DEFAULT_LIST_ROWS, FIELDS, HEAVY, ICONS, LAYOUTS, LIST_MIN_ROWS, iconOf } from "./const";
+import { CARD_VERSION, DEFAULT_ICON, DEFAULT_LIST_ROWS, FIELDS, HEAVY, ICONS, LAYOUTS, LIST_MIN_ROWS, iconOf } from "./const";
 import type { SensorKey } from "./const";
 import "./editor";
 import { ScrollFade, fadeStyles } from "./fade";
@@ -748,7 +748,7 @@ export class RoadConditionsCard extends LitElement {
                           ].filter(Boolean);
                     const tone = station.condition ? `color: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
                     return html`<div class="tip-block">
-                        <div class="tip-title"><ha-icon icon=${ICONS.station} style=${tone}></ha-icon><span>${station.name}</span></div>
+                        <div class="tip-title"><ha-icon icon=${DEFAULT_ICON} style=${tone}></ha-icon><span>${station.name}</span></div>
                         <div class="tip-text">${facts.join(" · ")}</div>
                         ${
                             station.warning

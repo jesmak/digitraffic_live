@@ -646,7 +646,6 @@ var ICONS = {
   wind: "wi:strong-wind",
   visibility: "wi:fog",
   road_warning: "mdi:alert-outline",
-  station: "mdi:road-variant",
   gusts: "mdi:windsock"
 };
 var PRECIPITATION_TYPE_ICONS = {
@@ -3047,7 +3046,7 @@ var RoadConditionsCard = class extends i4 {
       ].filter(Boolean);
       const tone = station.condition ? `color: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
       return b2`<div class="tip-block">
-                        <div class="tip-title"><ha-icon icon=${ICONS.station} style=${tone}></ha-icon><span>${station.name}</span></div>
+                        <div class="tip-title"><ha-icon icon=${DEFAULT_ICON} style=${tone}></ha-icon><span>${station.name}</span></div>
                         <div class="tip-text">${facts.join(" \xB7 ")}</div>
                         ${station.warning ? b2`<div class="tip-panel"><ha-icon icon=${ICONS.road_warning}></ha-icon>${station.warning.spoken}</div>` : A}
                     </div>`;

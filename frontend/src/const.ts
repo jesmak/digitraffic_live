@@ -75,7 +75,6 @@ export const ICONS: Record<string, string> = {
     wind: "wi:strong-wind",
     visibility: "wi:fog",
     road_warning: "mdi:alert-outline",
-    station: "mdi:road-variant",
     gusts: "mdi:windsock",
 };
 

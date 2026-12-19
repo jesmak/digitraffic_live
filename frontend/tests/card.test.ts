@@ -264,6 +264,16 @@ describe("road-conditions-card", () => {
         expect(await tone({ hide: ["grip"] })).toBe("");
     });
 
+    it("colours one station's icon by its grip, unless told not to", async () => {
+        const tone = async (config: Config) =>
+            (await card(hass(THREE), { layout: "station", stations: ["station-c"], ...config }))
+                .shadowRoot!.querySelector(".look-disc")!
+                .getAttribute("style");
+        expect(await tone({})).toBe("--look-state: var(--road-fair-winter)");
+        expect(await tone({ stations: ["station-b"] })).toBe("");
+        expect(await tone({ icon_color: false })).toBe("");
+    });
+
     describe("nothing to show", () => {
         const unavailable = () => {
             const state = hass(THREE);
@@ -304,6 +314,13 @@ describe("road-conditions-card", () => {
             expect(text(line.querySelector(".look-message"))).toBe("Lukemat eivät ole juuri nyt saatavilla");
             const bare = (await card(hass({ "station-bare": {} }), { layout: "line", stations: ["station-bare"] })).shadowRoot!;
             expect(text(bare.querySelector(".look-message"))).toBe("Antureita ei löydy");
+        });
+
+        it("names one station without sensors", async () => {
+            const root = (await card(hass({ "station-bare": {} }), { layout: "station", stations: ["station-bare"] })).shadowRoot!;
+            expect(text(root.querySelector(".look-title"))).toBe("Road 1 Example, station-bare");
+            expect(text(root.querySelector(".look-message"))).toBe("Antureita ei löydy");
+            expect(root.querySelector(".tiles")).toBeNull();
         });
 
         it("gives a problem in the list's place the card's least height", async () => {
