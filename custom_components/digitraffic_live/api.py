@@ -174,13 +174,15 @@ class DigitrafficClient:
         """Maintenance task ids with their names in Finnish, Swedish and English."""
         return await self._request("GET", f"{ROAD_API}/maintenance/v1/tracking/tasks")
 
-    async def forecast_sections(self) -> dict[str, Any]:
-        """Road sections that have a road weather forecast, with their geometry."""
-        return await self._request("GET", f"{ROAD_API}/weather/v1/forecast-sections-simple")
+    async def forecast_sections(self) -> bytes:
+        """Road sections that have a road weather forecast, with their geometry, as unparsed JSON for the caller to parse
+        off the event loop."""
+        return await self._request("GET", f"{ROAD_API}/weather/v1/forecast-sections-simple", raw=True)
 
-    async def forecasts(self, bbox: BoundingBox) -> dict[str, Any]:
-        """Current observation and forecasts for the road sections inside a bounding box."""
-        return await self._request("GET", f"{ROAD_API}/weather/v1/forecast-sections-simple/forecasts", params=bbox_params(bbox))
+    async def forecasts(self, bbox: BoundingBox) -> bytes:
+        """Current observation and forecasts for the road sections inside a bounding box, as unparsed JSON, as the whole
+        country's is most of a megabyte."""
+        return await self._request("GET", f"{ROAD_API}/weather/v1/forecast-sections-simple/forecasts", params=bbox_params(bbox), raw=True)
 
     async def weather_stations(self) -> dict[str, Any]:
         """Every road weather station, with its position."""
@@ -194,9 +196,9 @@ class DigitrafficClient:
         """The latest sensor values of one road weather station."""
         return await self._request("GET", f"{ROAD_API}/weather/v1/stations/{station_id}/data")
 
-    async def weather_stations_data(self) -> dict[str, Any]:
-        """The latest sensor values of every road weather station (several megabytes)."""
-        return await self._request("GET", f"{ROAD_API}/weather/v1/stations/data")
+    async def weather_stations_data(self) -> bytes:
+        """The latest sensor values of every road weather station, as unparsed JSON, as it is several megabytes."""
+        return await self._request("GET", f"{ROAD_API}/weather/v1/stations/data", raw=True)
 
     async def weathercam_stations(self) -> dict[str, Any]:
         """Every road weather camera, with its position."""
@@ -210,9 +212,10 @@ class DigitrafficClient:
         """When each view of one camera was last photographed."""
         return await self._request("GET", f"{ROAD_API}/weathercam/v1/stations/{station_id}/data")
 
-    async def weathercam_stations_data(self) -> dict[str, Any]:
-        """When each view of every camera was last photographed."""
-        return await self._request("GET", f"{ROAD_API}/weathercam/v1/stations/data")
+    async def weathercam_stations_data(self) -> bytes:
+        """When each view of every camera was last photographed, as unparsed JSON for the caller to parse off the event
+        loop."""
+        return await self._request("GET", f"{ROAD_API}/weathercam/v1/stations/data", raw=True)
 
     # ---------------- Traficom ----------------
 

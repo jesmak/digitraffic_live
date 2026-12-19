@@ -10,6 +10,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.core import HomeAssistant
+from homeassistant.util.json import json_loads
+
 from .api import DigitrafficClient, DigitrafficError
 from .cache import DetailCache, details_name, fetch_each
 from .const import CONF_AREA, CONF_MARKER_VALUE
@@ -178,21 +181,31 @@ def station_options(stations: Any) -> list[tuple[str, str]]:
     return [(station.id, f"{station.name.replace('_', ' ')} ({station.id})") for station in result]
 
 
-async def fetch_sensor_values(client: DigitrafficClient, station_ids: Sequence[str]) -> dict[str, list[Mapping[str, Any]]]:
+async def fetch_sensor_values(
+    hass: HomeAssistant, client: DigitrafficClient, station_ids: Sequence[str]
+) -> dict[str, list[Mapping[str, Any]]]:
     """The latest sensor values of each station, by station id."""
     if len(station_ids) > BULK_THRESHOLD:
-        wanted = set(station_ids)
-        data = await client.weather_stations_data()
-        return {
-            str(station.get("id")): station.get("sensorValues") or []
-            for station in data.get("stations") or []
-            if str(station.get("id")) in wanted
-        }
+        raw = await client.weather_stations_data()
+        try:
+            return await hass.async_add_executor_job(bulk_sensor_values, raw, set(station_ids))
+        except ValueError as err:
+            raise DigitrafficError(f"The weather stations' values couldn't be read: {err}") from err
     responses = await fetch_each(station_ids, client.weather_station_data, name="weather station")
     # A station that fails alone is left out, but with none, the feed is down rather than empty.
     if station_ids and not responses:
         raise DigitrafficError(f"None of the {len(station_ids)} weather stations' values could be fetched")
     return {station_id: response.get("sensorValues") or [] for station_id, response in responses.items()}
+
+
+def bulk_sensor_values(raw: bytes, wanted: set[str]) -> dict[str, list[Mapping[str, Any]]]:
+    """The sensor values of the `wanted` stations, from every station's answer as unparsed JSON."""
+    data = json_loads(raw)
+    return {
+        str(station.get("id")): station.get("sensorValues") or []
+        for station in data.get("stations") or []
+        if str(station.get("id")) in wanted
+    }
 
 
 def station_name(station: Station, details: Mapping[str, Any] | None, language: str) -> str:

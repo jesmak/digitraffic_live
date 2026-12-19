@@ -10,6 +10,8 @@ with its own sensors or image entities.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
+from typing import Any
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -25,6 +27,7 @@ from .card import async_add_card_resource, async_remove_card_resource, async_ser
 from .const import CONF_LANGUAGE, DOMAIN, LANGUAGES
 from .coordinator import COORDINATORS, DigitrafficConfigEntry, DigitrafficRuntimeData, PeriodicValue, ShipFeedCoordinator
 from .ports import PortIndex, WinterLocation, port_index, winter_locations
+from .road_conditions import section_index
 from .services import async_setup_services
 from .ship_trails import ShipTrailStore
 from .ships import VesselRegister, icebreaker_mmsis
@@ -84,6 +87,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry) 
     async def fetch_winter_locations() -> dict[str, WinterLocation]:
         return winter_locations(await client.winter_navigation_locations())
 
+    async def fetch_forecast_sections() -> dict[str, Mapping[str, Any]]:
+        raw = await client.forecast_sections()
+        try:
+            return await hass.async_add_executor_job(section_index, raw)
+        except ValueError as err:
+            raise DigitrafficError(f"The forecast sections couldn't be read: {err}") from err
+
     async def fetch_port_index() -> PortIndex:
         raw = await client.ports()
         try:
@@ -98,7 +108,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry) 
         icebreakers=PeriodicValue("icebreakers", ICEBREAKER_REFRESH_SECONDS, fetch_icebreakers, set()),
         notices=PeriodicValue("passenger notices", PASSENGER_NOTICES_REFRESH_SECONDS, fetch_notices, PassengerNotices({}, [])),
         maintenance_tasks=PeriodicValue("maintenance tasks", DAILY_REFRESH_SECONDS, client.maintenance_tasks, []),
-        forecast_sections=PeriodicValue("forecast sections", DAILY_REFRESH_SECONDS, client.forecast_sections, {}),
+        forecast_sections=PeriodicValue("forecast sections", DAILY_REFRESH_SECONDS, fetch_forecast_sections, {}),
         weather_station_list=PeriodicValue("weather stations", STATION_LIST_REFRESH_SECONDS, client.weather_stations, {}),
         weather_station_details=DetailCache("weather station", client.weather_station),
         camera_list=PeriodicValue("weather cameras", STATION_LIST_REFRESH_SECONDS, client.weathercam_stations, {}),

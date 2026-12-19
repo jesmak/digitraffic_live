@@ -314,7 +314,7 @@ poor or extremely poor conditions, which is handy in automations. The attributes
 | `map_feed_version` | Always `1`                                               |
 | `geojson`          | The feed's items as a GeoJSON FeatureCollection          |
 | `area`             | The feed's area, if it has one                           |
-| `updated`          | When the feed was last fetched                           |
+| `updated`          | When the feed's items last changed                       |
 | `attribution`      | Data credit                                              |
 | `feed_type`        | `ship`, `train`, `road` or `sea`, what the feed is about |
 | `list`             | For trains, the orders the card's list offers            |

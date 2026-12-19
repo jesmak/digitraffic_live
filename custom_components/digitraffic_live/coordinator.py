@@ -20,6 +20,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
+from homeassistant.util.json import json_loads
 
 from .api import DigitrafficClient, DigitrafficError
 from .cache import DetailCache
@@ -53,7 +54,7 @@ from .geo import Area
 from .maintenance import MaintenanceFeedConfig, build_maintenance_feed, fetch_maintenance, task_names
 from .nautical_warnings import NauticalWarningFeedConfig, build_nautical_warning_features, fetch_nautical_warnings
 from .ports import CALLS_AHEAD, CALLS_BEHIND, PortConfig, PortIndex, WinterLocation, build_port_calls
-from .road_conditions import RoadConditionFeedConfig, build_road_condition_features, count_poor, section_index
+from .road_conditions import RoadConditionFeedConfig, build_road_condition_features, count_poor
 from .ship_trails import ShipTrailStore
 from .ships import SHIP_MAX_SPEED_KMH, ShipFeedConfig, VesselRegister, build_ship_features, fetch_ship_positions, ship_gap_km
 from .station_departures import (
@@ -155,7 +156,8 @@ class DigitrafficRuntimeData:
     icebreakers: PeriodicValue[set[int]]
     notices: PeriodicValue[PassengerNotices]
     maintenance_tasks: PeriodicValue[list[dict[str, Any]]]
-    forecast_sections: PeriodicValue[dict[str, Any]]
+    # Road sections by id.
+    forecast_sections: PeriodicValue[dict[str, Mapping[str, Any]]]
     weather_station_list: PeriodicValue[dict[str, Any]]
     weather_station_details: DetailCache[str]
     camera_list: PeriodicValue[dict[str, Any]]
@@ -176,7 +178,9 @@ type DigitrafficConfigEntry = ConfigEntry[DigitrafficRuntimeData]
 @dataclass(frozen=True)
 class FeedData:
     features: list[dict[str, Any]]
-    updated: datetime
+    # When the features were fetched. Not compared, so a fetch that brings the same features writes nothing, and the
+    # state shows the fetch time of the features that were last written.
+    updated: datetime = field(compare=False)
     # The sensor's state; None counts the Point features.
     count: int | None = None
 
@@ -187,6 +191,8 @@ class SubentryCoordinator[T](DataUpdateCoordinator[T]):
     config_entry: DigitrafficConfigEntry
     # Used when the subentry has no update interval of its own.
     default_refresh_seconds = DEFAULT_REFRESH_SECONDS
+    # Whether the entities are updated after every fetch, or only when the data changed.
+    always_update = True
 
     def __init__(self, hass: HomeAssistant, entry: DigitrafficConfigEntry, subentry: ConfigSubentry) -> None:
         refresh_seconds = max(MIN_REFRESH_SECONDS, int(subentry.data.get(CONF_REFRESH_SECONDS, self.default_refresh_seconds)))
@@ -196,6 +202,7 @@ class SubentryCoordinator[T](DataUpdateCoordinator[T]):
             config_entry=entry,
             name=f"{DOMAIN} {subentry.title}",
             update_interval=timedelta(seconds=refresh_seconds),
+            always_update=self.always_update,
         )
         self.subentry = subentry
 
@@ -206,6 +213,8 @@ class SubentryCoordinator[T](DataUpdateCoordinator[T]):
 
 class FeedCoordinator(SubentryCoordinator[FeedData]):
     """Fetches one feed. Subclasses build the features."""
+
+    always_update = False
 
     @property
     def area(self) -> Area | None:
@@ -339,9 +348,16 @@ class RoadConditionFeedCoordinator(FeedCoordinator):
 
     async def _async_fetch_features(self) -> list[dict[str, Any]]:
         runtime = self.runtime
-        sections = section_index(await self.shared(runtime.forecast_sections))
-        forecasts = await runtime.client.forecasts(self.feed_config.area.bbox())
-        return build_road_condition_features(forecasts, sections, self.feed_config, runtime.texts)
+        sections = await self.shared(runtime.forecast_sections)
+        raw = await runtime.client.forecasts(self.feed_config.area.bbox())
+        try:
+            # Every section's geometry is tested against the area and simplified.
+            return await self.hass.async_add_executor_job(self._build, raw, sections)
+        except ValueError as err:
+            raise DigitrafficError(f"The road weather forecasts couldn't be read: {err}") from err
+
+    def _build(self, raw: bytes, sections: dict[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+        return build_road_condition_features(json_loads(raw), sections, self.feed_config, self.runtime.texts)
 
     def count(self, features: list[dict[str, Any]]) -> int | None:
         return count_poor(features)
@@ -361,7 +377,7 @@ class WeatherStationFeedCoordinator(FeedCoordinator):
         stations = stations_in_area(await self.shared(runtime.weather_station_list), self.feed_config.area)
         station_ids = [station.id for station in stations]
         await runtime.weather_station_details.ensure(station_ids)
-        values = await fetch_sensor_values(runtime.client, station_ids)
+        values = await fetch_sensor_values(self.hass, runtime.client, station_ids)
         return build_weather_station_features(
             stations, runtime.weather_station_details, values, runtime.texts, self.feed_config.marker_value
         )
@@ -381,7 +397,7 @@ class WeatherCameraFeedCoordinator(FeedCoordinator):
         cameras = cameras_in_area(await self.shared(runtime.camera_list), self.feed_config.area)
         camera_ids = [camera.id for camera in cameras]
         await runtime.camera_details.ensure(camera_ids)
-        times = await fetch_picture_times(runtime.client, camera_ids)
+        times = await fetch_picture_times(self.hass, runtime.client, camera_ids)
         return build_weather_camera_features(cameras, runtime.camera_details, times, runtime.texts.language)
 
 

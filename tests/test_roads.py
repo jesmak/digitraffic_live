@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Any
 
 import pytest
+from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from custom_components.digitraffic_live.api import DigitrafficError
@@ -286,7 +287,7 @@ def test_maintenance_features() -> None:
 
 
 def test_road_condition_features() -> None:
-    sections = section_index(fixture("forecast_sections"))
+    sections = section_index(json.dumps(fixture("forecast_sections")).encode())
     now = RoadConditionFeedConfig.from_data({"area": ROAD_AREA})
     features = build_road_condition_features(fixture("forecasts"), sections, now, TEXTS)
     assert len(features) == 2
@@ -307,9 +308,9 @@ def test_road_condition_features() -> None:
 # ---------------- weather stations and cameras ----------------
 
 
-async def test_a_station_feed_is_down_when_no_station_answers() -> None:
+async def test_a_station_feed_is_down_when_no_station_answers(hass: HomeAssistant) -> None:
     with pytest.raises(DigitrafficError, match="None of the 1 weather stations"):
-        await fetch_sensor_values(FakeRoadClient(), ["5007"])
+        await fetch_sensor_values(hass, FakeRoadClient(), ["5007"])
 
 
 class FakeBulkClient:
@@ -318,47 +319,47 @@ class FakeBulkClient:
     def __init__(self) -> None:
         self.calls = 0
 
-    def answer(self, field: str, value: object) -> dict[str, Any]:
+    def answer(self, field: str, value: object) -> bytes:
         self.calls += 1
-        return {"stations": [{"id": number, field: [value]} for number in range(1, 28)]}
+        return json.dumps({"stations": [{"id": number, field: [value]} for number in range(1, 28)]}).encode()
 
-    async def weather_stations_data(self) -> dict[str, Any]:
+    async def weather_stations_data(self) -> bytes:
         return self.answer("sensorValues", {"name": "ILMA", "value": 1.5})
 
-    async def weathercam_stations_data(self) -> dict[str, Any]:
+    async def weathercam_stations_data(self) -> bytes:
         return self.answer("presets", {"id": "P1", "measuredTime": "2026-12-10T10:00:00Z"})
 
 
-async def test_many_stations_are_read_from_the_whole_country_in_one_request() -> None:
+async def test_many_stations_are_read_from_the_whole_country_in_one_request(hass: HomeAssistant) -> None:
     client = FakeBulkClient()
     wanted = [str(number) for number in range(1, 27)]
 
-    values = await fetch_sensor_values(client, wanted)
+    values = await fetch_sensor_values(hass, client, wanted)
 
     assert client.calls == 1
     assert sorted(values, key=int) == wanted, "the station not asked for is left out"
     assert values["26"] == [{"name": "ILMA", "value": 1.5}]
 
 
-async def test_many_cameras_are_read_from_the_whole_country_in_one_request() -> None:
+async def test_many_cameras_are_read_from_the_whole_country_in_one_request(hass: HomeAssistant) -> None:
     client = FakeBulkClient()
     wanted = [str(number) for number in range(1, 27)]
 
-    times = await fetch_picture_times(client, wanted)
+    times = await fetch_picture_times(hass, client, wanted)
 
     assert client.calls == 1
     assert sorted(times, key=int) == wanted, "the camera not asked for is left out"
     assert times["26"] == {"P1": "2026-12-10T10:00:00Z"}
 
 
-async def test_weather_station_features() -> None:
+async def test_weather_station_features(hass: HomeAssistant) -> None:
     client = FakeRoadClient()
     stations = stations_in_area(fixture("weather_stations"), area())
     assert [station.id for station in stations] == ["3036", "5007"]
 
     details = DetailCache("weather station", client.weather_station)
     await details.ensure([station.id for station in stations])
-    values = await fetch_sensor_values(client, [station.id for station in stations])
+    values = await fetch_sensor_values(hass, client, [station.id for station in stations])
     [feature] = build_weather_station_features(stations, details, values, TEXTS)
     [road] = build_weather_station_features(stations, details, values, TEXTS, "road_temperature")
     assert road["properties"]["badge"] == "23°"
@@ -384,14 +385,14 @@ def test_station_colour_warns_about_ice_and_uses_the_second_sensor_on_a_fault() 
     assert station_color(values(KELI_1=1, VAROITUS_1=2)) == "#c62828"
 
 
-async def test_weather_camera_features() -> None:
+async def test_weather_camera_features(hass: HomeAssistant) -> None:
     client = FakeRoadClient()
     cameras = cameras_in_area(fixture("weathercam_stations"), area())
     assert [camera.id for camera in cameras] == ["C03558"]
 
     details = DetailCache("weather camera", client.weathercam_station)
     await details.ensure(["C03558"])
-    times = await fetch_picture_times(client, ["C03558"])
+    times = await fetch_picture_times(hass, client, ["C03558"])
     [feature] = build_weather_camera_features(cameras, details, times, "en")
 
     props = feature["properties"]

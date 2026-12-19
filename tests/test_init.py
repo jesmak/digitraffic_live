@@ -20,12 +20,12 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.digitraffic_live import sensor, ship_trails
-from custom_components.digitraffic_live.api import MARINE_API, RAILWAY_API
+from custom_components.digitraffic_live.api import MARINE_API, RAILWAY_API, ROAD_API
 from custom_components.digitraffic_live.const import DOMAIN
 from custom_components.digitraffic_live.coordinator import WeatherCameraCoordinator, WeatherStationCoordinator
 from custom_components.digitraffic_live.sensor import StationSensor
 
-from .conftest import HAMINA_AREA, ROAD_AREA, VESSELS, ais_locations
+from .conftest import HAMINA_AREA, ROAD_AREA, VESSELS, ais_locations, road_fixture
 
 
 def feed_entry(hass: HomeAssistant) -> MockConfigEntry:
@@ -370,6 +370,85 @@ async def test_road_feeds_create_sensors(hass: HomeAssistant, freezer: FrozenDat
     camera.async_update_listeners()
     await hass.async_block_till_done()
     assert hass.states.get(view).state == STATE_UNAVAILABLE
+
+
+@pytest.mark.usefixtures("road_api")
+async def test_a_feed_whose_features_stay_the_same_isnt_written_again(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Digitraffic",
+        data={"language": "en"},
+        subentries_data=[
+            ConfigSubentryData(
+                subentry_type="road_conditions",
+                title="Road conditions",
+                unique_id=None,
+                data={"area": ROAD_AREA, "forecast": "2h", "only_poor": False, "refresh_seconds": 600},
+            )
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    written = hass.states.get("sensor.road_conditions").last_reported
+
+    [coordinator] = entry.runtime_data.coordinators.values()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.last_update_success
+    assert hass.states.get("sensor.road_conditions").last_reported == written
+    sections = [call for call in aioclient_mock.mock_calls if str(call[1]).endswith("/forecast-sections-simple")]
+    assert len(sections) == 1, "the road sections are fetched once a day"
+
+    forecasts = road_fixture("forecasts")
+    forecasts["forecastSections"] = forecasts["forecastSections"][:1]
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{ROAD_API}/weather/v1/forecast-sections-simple/forecasts", json=forecasts)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.last_update_success
+    assert hass.states.get("sensor.road_conditions").last_reported != written
+    assert len(hass.states.get("sensor.road_conditions").attributes["geojson"]["features"]) == 1
+
+
+@pytest.mark.usefixtures("road_api", "digitraffic_api")
+async def test_a_station_and_a_camera_are_written_at_every_fetch(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    freezer.move_to("2026-09-15T12:00:00+00:00")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Digitraffic",
+        data={"language": "en"},
+        subentries_data=[
+            ConfigSubentryData(
+                subentry_type="road_weather_station", title="Road 6", unique_id="3036", data={"station": "3036", "refresh_seconds": 300}
+            ),
+            ConfigSubentryData(
+                subentry_type="weather_camera",
+                title="Saimaa channel",
+                unique_id="C03558",
+                data={"camera": "C03558", "refresh_seconds": 600},
+            ),
+            ConfigSubentryData(
+                subentry_type="station_departures",
+                title="Lappeenranta",
+                unique_id=None,
+                data={"station": "LR", "departures": 5, "refresh_seconds": 60},
+            ),
+        ],
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    written = {entity.entity_id: hass.states.get(entity.entity_id).last_reported for entity in entities}
+    assert {entity.config_subentry_id for entity in entities} == set(entry.subentries)
+
+    freezer.tick(1)
+    for coordinator in entry.runtime_data.coordinators.values():
+        await coordinator.async_refresh()
+        assert coordinator.last_update_success
+    await hass.async_block_till_done()
+    assert [entity_id for entity_id, reported in written.items() if hass.states.get(entity_id).last_reported == reported] == []
 
 
 STATION_KEYS_ADDED = {"air_temperature", "road_temperature", "wind_speed", "visibility", "road_surface", "grip", "grip_condition"}

@@ -9,6 +9,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.util.json import json_loads
+
 from .const import CONF_AREA, CONF_FORECAST, CONF_ONLY_POOR
 from .feed import format_time, row, shape_feature
 from .geo import Area, simplify_geometry
@@ -52,8 +54,9 @@ class RoadConditionFeedConfig:
         )
 
 
-def section_index(data: Any) -> dict[str, Mapping[str, Any]]:
-    """Road sections by id, from the forecast sections list."""
+def section_index(raw: bytes) -> dict[str, Mapping[str, Any]]:
+    """Road sections by id, from the forecast sections list as unparsed JSON. Raises ValueError when it isn't JSON."""
+    data = json_loads(raw)
     return {
         str(feature["id"]): feature
         for feature in (data or {}).get("features") or []

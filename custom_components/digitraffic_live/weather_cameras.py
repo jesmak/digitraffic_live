@@ -10,7 +10,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
+from homeassistant.util.json import json_loads
 
 from .api import DigitrafficClient, DigitrafficError
 from .cache import DetailCache, details_name, fetch_each
@@ -88,18 +90,25 @@ def cameras_in_area(stations: Any, area: Area) -> list[Camera]:
     return [camera for camera in all_cameras(stations) if area.contains(camera.latitude, camera.longitude)]
 
 
-async def fetch_picture_times(client: DigitrafficClient, camera_ids: Sequence[str]) -> dict[str, dict[str, str]]:
+async def fetch_picture_times(hass: HomeAssistant, client: DigitrafficClient, camera_ids: Sequence[str]) -> dict[str, dict[str, str]]:
     """When each view was last photographed: {camera id: {preset id: time}}."""
     if len(camera_ids) > BULK_THRESHOLD:
-        wanted = set(camera_ids)
-        data = await client.weathercam_stations_data()
-        stations = [station for station in data.get("stations") or [] if str(station.get("id")) in wanted]
-    else:
-        stations = list((await fetch_each(camera_ids, client.weathercam_station_data, name="weather camera")).values())
-        # A camera that fails alone shows its pictures without their times, but with none, the feed is down.
-        if camera_ids and not stations:
-            raise DigitrafficError(f"None of the {len(camera_ids)} weather cameras' data could be fetched")
+        raw = await client.weathercam_stations_data()
+        try:
+            return await hass.async_add_executor_job(bulk_picture_times, raw, set(camera_ids))
+        except ValueError as err:
+            raise DigitrafficError(f"The weather cameras' data couldn't be read: {err}") from err
+    stations = list((await fetch_each(camera_ids, client.weathercam_station_data, name="weather camera")).values())
+    # A camera that fails alone shows its pictures without their times, but with none, the feed is down.
+    if camera_ids and not stations:
+        raise DigitrafficError(f"None of the {len(camera_ids)} weather cameras' data could be fetched")
     return {str(station.get("id")): picture_times(station) for station in stations}
+
+
+def bulk_picture_times(raw: bytes, wanted: set[str]) -> dict[str, dict[str, str]]:
+    """When each view of the `wanted` cameras was last photographed, from every camera's answer as unparsed JSON."""
+    data = json_loads(raw)
+    return {str(station.get("id")): picture_times(station) for station in data.get("stations") or [] if str(station.get("id")) in wanted}
 
 
 def picture_times(data: Mapping[str, Any]) -> dict[str, str]:

@@ -372,6 +372,25 @@ async def test_a_port_followed_for_winter_navigation_only_asks_for_no_ships(
     assert not any("port-call" in url.path for _method, url, _data, _headers in aioclient_mock.mock_calls), "nor the port list"
 
 
+async def test_a_port_is_written_at_every_fetch(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to(NOW)
+    mock_api(aioclient_mock, calls(call(1, "Example Star", {"eta": at("14:00")})), calls(call(2, "Example Ferry", {"etd": at("13:00")})))
+    entry = port_entry(hass, port="FIKTK", winter_location=True, port_calls=True, departures=5)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entity_ids = ["sensor.kotka_traffic_restriction", "binary_sensor.kotka_suspension", "sensor.kotka_departures", "sensor.kotka_arrivals"]
+    written = {entity_id: hass.states.get(entity_id).last_reported for entity_id in entity_ids}
+
+    freezer.tick(1)
+    [coordinator] = entry.runtime_data.coordinators.values()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.last_update_success
+    assert [entity_id for entity_id in entity_ids if hass.states.get(entity_id).last_reported == written[entity_id]] == []
+
+
 # ---------------- the flow ----------------
 
 
