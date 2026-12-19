@@ -1,4 +1,4 @@
-import type { ActionConfig, LovelaceCardConfig } from "./hass";
+import type { LovelaceCardConfig } from "./hass";
 import type { SizeConfig } from "./list-size";
 
 /** A row for each station, one station's whole card, or a single row of the station with the least grip. */
@@ -21,12 +21,11 @@ export interface RoadConditionsCardConfig extends LovelaceCardConfig, SizeConfig
     layout?: Layout;
     /** The list's title. A title of only spaces is none. */
     title?: string;
-    /** An icon in a disc before the list's title, and in the station's and the line's disc in place of the road. */
+    /** The icon in a disc before the title or the station's name. Left out, a road. Empty is none. */
     icon?: string;
+    /** Whether the icon is in the colour of the least grip the card shows. On unless set to false. */
+    icon_color?: boolean;
     /** Hides the list's scrollbar, leaving its fading edges. */
     hide_scrollbar?: boolean;
     hide?: Field[];
-    tap_action?: ActionConfig;
-    hold_action?: ActionConfig;
-    double_tap_action?: ActionConfig;
 }

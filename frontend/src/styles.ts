@@ -42,13 +42,6 @@ export const cardStyles = css`
         cursor: pointer;
     }
 
-    .message {
-        font-size: 13px;
-        line-height: 18px;
-        color: var(--secondary-text-color);
-        overflow-wrap: anywhere;
-    }
-
     .grip-very_slippery {
         color: var(--road-very-slippery);
     }
@@ -250,6 +243,11 @@ export const cardStyles = css`
         white-space: nowrap;
     }
 
+    /* A missing station's ID button is right after the words. */
+    .row-message {
+        flex-grow: 0;
+    }
+
     /* The grade gives way to the name only past half of the row. */
     .row-grade {
         flex: 0 1 auto;
@@ -315,10 +313,6 @@ export const cardStyles = css`
      */
     ha-card.station .look-header {
         flex: none;
-    }
-
-    ha-card.station > .message {
-        margin-top: 12px;
     }
 
     .gauge {

@@ -55,6 +55,7 @@ for the same card.
 2. Open it and choose Install
 3. Restart Home Assistant
 4. Add the integration in Settings › Devices & services, then add feeds from its page
+5. Refresh your browser to make the road conditions card usable and visible in the card picker
 
 ### Manual
 
@@ -63,6 +64,7 @@ for the same card.
    `config/custom_components` folder
 3. Restart Home Assistant
 4. Add the integration in Settings › Devices & services, then add feeds from its page
+5. Refresh your browser to make the road conditions card usable and visible in the card picker
 
 ## Settings
 
@@ -430,18 +432,16 @@ itself, and the log says which line to add, change or remove.
 The card has a visual editor. Add **Road conditions** from the card picker and choose the stations, which the picker
 offers only road weather stations for. The options can also be written by hand.
 
-| Name                | Type   | Description                                                                                                                                                                                                                       | Default                             |
-| ------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `type`              | string | `custom:road-conditions-card`                                                                                                                                                                                                     | required                            |
-| `stations`          | list   | Road weather stations, as device ids or objects with a name                                                                                                                                                                       | required                            |
-| `layout`            | string | `list` for a row per station, `station` for one station with its tiles, or `line` for a single row with the station that has the least grip                                                                                       | `list`                              |
-| `title`             | string | The list's title, or a space for none. Without a title or an `icon` the list has no header                                                                                                                                        | Road conditions, in Finnish Ajokeli |
-| `icon`              | string | An icon before the list's title, or in place of the road on one station and on the line                                                                                                                                           | none, or the road                   |
-| `hide`              | list   | What the card leaves out, of `grip`, `road_warning`, `road_temperature`, `air_temperature`, `road_surface`, `wind`, `precipitation` and `visibility`, for every station on the card ([What the card shows](#what-the-card-shows)) | nothing                             |
-| `list_rows`         | number | The list's greatest height in rows of a sections view, 1 or more, while the card's height follows its content ([Sizes](#sizes)). A longer list scrolls                                                                            | `5`                                 |
-| `tap_action`        | object | What tapping a station's row in the list does, as on Home Assistant's own cards. It acts on the station's grip condition, or on its road temperature when it has no grip sensor                                                   | `more-info`                         |
-| `hold_action`       | object | What holding a row does                                                                                                                                                                                                           | `none`                              |
-| `double_tap_action` | object | What double tapping a row does                                                                                                                                                                                                    | `none`                              |
+| Name         | Type    | Description                                                                                                                                                                                                                       | Default                             |
+| ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `type`       | string  | `custom:road-conditions-card`                                                                                                                                                                                                     | required                            |
+| `stations`   | list    | Road weather stations, as device ids or objects with a name                                                                                                                                                                       | required                            |
+| `layout`     | string  | `list` for a row per station, `station` for one station with its tiles, or `line` for a single row with the station that has the least grip                                                                                       | `list`                              |
+| `title`      | string  | The list's title. A space leaves it out, and with `icon: ""` too the list has no header                                                                                                                                           | Road conditions, in Finnish Ajokeli |
+| `icon`       | string  | The icon before the title or the station's name, and at the start of the line. `""` is no icon                                                                                                                                    | `mdi:road-variant`                  |
+| `icon_color` | boolean | Colours the icon by the grip, in the list and on the line by the station with the least grip. With `grip` hidden the icon has no colour                                                                                           | `true`                              |
+| `hide`       | list    | What the card leaves out, of `grip`, `road_warning`, `road_temperature`, `air_temperature`, `road_surface`, `wind`, `precipitation` and `visibility`, for every station on the card ([What the card shows](#what-the-card-shows)) | nothing                             |
+| `list_rows`  | number  | The list's greatest height in rows of a sections view, 1 or more, while the card's height follows its content ([Sizes](#sizes)). A longer list scrolls                                                                            | `5`                                 |
 
 Each item of `stations` is a device id, or an object with these keys:
 
@@ -477,14 +477,15 @@ stack. One station and the line keep their own heights and leave them out.
 
 In the list, a station's row has its name and grade, then its warning, road temperature and road surface, then its
 wind with the small meter, and freezing or heavy precipitation when there is some. A value that doesn't fit is cut
-short, or left out when too little of it would show, and hovering over the line shows all of them. Tapping a row opens its grip condition by default.
+short, or left out when too little of it would show, and hovering over the line shows all of them. Tapping a row opens
+the station's grip condition, or its road temperature when it has no grip sensor.
 
 One station has its name and warning at the top, the grade on the meter across the card, and a tile for each of the six
 values. A tile whose sensor has no reading shows a dash. Tapping a tile opens its sensor, the grade opens the grip
 condition and the warning the road weather warning.
 
-The line names the station with the least grip, or the first station when none has a grip sensor, with its grade, its
-road temperature and the number of stations that give a warning. Hovering over them, or tapping them, opens a popup
+The line names the station with the least grip, or the first with readings when none has a grip sensor, with its grade,
+its road temperature and the number of stations that give a warning. Hovering over them, or tapping them, opens a popup
 with each station's grade, road temperature, wind and warning.
 
 A station without a grip sensor has no grade or meter. When none of a station's sensors has a reading, such as when
@@ -497,8 +498,8 @@ lower. One station goes without its tiles and, with `grip`, without its grade an
 
 ### Sizes
 
-In a sections view each layout takes a whole section by default. The list can be made as narrow as three quarters of
-the section, and the line as narrow as half of it. One station always takes the whole section.
+In a sections view each layout takes a whole section, which is also its greatest width. The list can be made as narrow
+as three quarters of the section, and the line as narrow as half of it. One station always takes the whole section.
 
 Left to itself, the list is as tall as its stations, up to `list_rows` rows of a sections view, five by default, and
 scrolls past that. The card ends on a whole row. A station's row gives up a little of its room before the card takes
@@ -671,7 +672,9 @@ The integration needs nothing. A road conditions card with `height_mode`, `max_h
 - **`scroll_indicator: fade`** becomes `hide_scrollbar: true`. The other two values have nothing in their place, as the
   list now always fades its edge and shows its scrollbar.
 
-A list's rows have the road weather warning, and every text keeps to one line rather than wrapping.
+A list's rows have the road weather warning, and every text keeps to one line rather than wrapping. The list has a title
+and a road before it, in the colour of the least grip. A `title` of a space and `icon: ""` leave them out, and
+`icon_color: false` leaves out only the colour.
 
 ## Upgrading from the separate road conditions card
 

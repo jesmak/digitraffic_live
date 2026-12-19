@@ -3,16 +3,19 @@
         "name": "Road conditions",
         "description": "Grip, temperatures, road surface, wind, rain and visibility from road weather stations",
         "title": "Road conditions",
-        "invalid_configuration": "Invalid configuration. Add at least one road weather station.",
+        "invalid_configuration": "Invalid configuration. stations must be a list of road weather stations.",
         "removed_options": "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
-        "invalid_option": "Invalid option. layout must be list, station or line, title and icon text, hide_scrollbar true or false, and hide a list of grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation and visibility.",
+        "invalid_option": "Invalid option. layout must be list, station or line, title and icon text, icon_color and hide_scrollbar true or false, and hide a list of grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation and visibility.",
         "invalid_rows": "Invalid rows. It must be a whole number of at least {min}.",
         "invalid_height": "Invalid height. It must be a number of pixels, at least {min}.",
         "invalid_list_rows": "Invalid list_rows. It must be a whole number of at least 1.",
         "station_without_device": "Invalid configuration. Every station needs its device.",
         "one_station": "The One station layout shows one station. Remove the extra stations, or choose the List layout.",
-        "no_station": "No sensors found for this station",
-        "no_readings": "No readings from this station right now"
+        "choose_stations": "Add the road weather stations in the card's settings",
+        "no_station": "Station not found",
+        "no_stations": "{count} stations not found",
+        "no_sensors": "Sensors not found",
+        "no_readings": "Readings are not available right now"
     },
     "labels": {
         "grip": "Grip",
@@ -59,8 +62,9 @@
         "layout_station": "One station",
         "layout_line": "Line",
         "title": "Title",
-        "title_helper": "Left empty, the title shown is Road conditions. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
+        "title_helper": "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
         "icon": "Icon",
+        "icon_color": "Colour the icon by state",
         "stations": "Stations",
         "stations_helper": "Road weather stations of Digitraffic Live. The One station layout shows a single station. The Line layout takes several stations and shows the one with the least grip.",
         "device": "Road weather station",
@@ -68,10 +72,6 @@
         "name_helper": "Replaces the station's own name",
         "list_rows": "Greatest height of the list, in rows",
         "list_rows_helper": "Rows mean the rows of a sections view. A list longer than this scrolls.",
-        "shown": "Details shown",
-        "interactions": "Interactions",
-        "tap_action": "Tap",
-        "hold_action": "Hold",
-        "double_tap_action": "Double tap"
+        "shown": "Details shown"
     }
 }

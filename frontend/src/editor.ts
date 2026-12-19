@@ -1,23 +1,14 @@
 /**
  * The card's visual editor: the layout, the list's title, the icon and the stations with the names the card gives them,
  * then what the layout shows, the list's greatest height, which a card held to a height in a sections view has no use
- * for, and the rows' tap, hold and double tap. The rows, height and scrollbar are set in YAML only.
+ * for. The rows, height and scrollbar are set in YAML only.
  */
 import { LitElement, html, nothing } from "lit";
 import type { TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
-import { DEFAULT_LIST_ROWS, FIELDS, LAYOUTS, PLATFORM } from "./const";
-import {
-    editorHelperStyle,
-    helperOf,
-    hiddenOf,
-    interactionsSection,
-    layoutField,
-    listRowsField,
-    shownField,
-    shownOf,
-} from "./editor-parts";
+import { DEFAULT_ICON, DEFAULT_LIST_ROWS, FIELDS, LAYOUTS, PLATFORM, iconOf } from "./const";
+import { editorHelperStyle, helperOf, hiddenOf, layoutField, listRowsField, shownField, shownOf } from "./editor-parts";
 import type { HomeAssistant } from "./hass";
 import { heightStyle } from "./list-size";
 import { browserLanguage, translate } from "./localize/localize";
@@ -28,7 +19,7 @@ interface SchemaEntry {
     name: string;
 }
 
-const DEFAULTS: Record<string, unknown> = { layout: "list" };
+const DEFAULTS: Record<string, unknown> = { layout: "list", icon: DEFAULT_ICON, icon_color: true };
 
 /** The fields before the stations' helper: the layout, the list's title, the icon and the stations. */
 function schema(config: RoadConditionsCardConfig, text: (key: string) => string) {
@@ -37,6 +28,8 @@ function schema(config: RoadConditionsCardConfig, text: (key: string) => string)
         layoutField(LAYOUTS, text),
         ...(list ? [{ name: "title", selector: { text: {} } }] : []),
         { name: "icon", selector: { icon: {} } },
+        // The colour is the grip's, so a card that hides the grip has none to give.
+        ...(iconOf(config) && !config.hide?.includes("grip") ? [{ name: "icon_color", selector: { boolean: {} } }] : []),
         {
             name: "stations",
             required: true,
@@ -83,14 +76,12 @@ export function layoutFields(config: RoadConditionsCardConfig): readonly Field[]
     return LAYOUT_FIELDS[config.layout ?? "list"] ?? FIELDS;
 }
 
-/** The fields after the stations' helper: what is shown, the list's height and the rows' actions. */
+/** The fields after the stations' helper: what is shown and the list's height. */
 function rest(config: RoadConditionsCardConfig, text: (key: string) => string) {
     const list = (config.layout ?? "list") === "list";
     return [
         shownField(layoutFields(config), (field) => text(`labels.${field}`)),
         ...(list ? listRowsField(heightStyle(config, "grid") !== "") : []),
-        // Only the list's rows take a tap: one station's tiles open their own sensors, and the line opens its popup.
-        ...(list ? [interactionsSection()] : []),
     ];
 }
 
@@ -154,8 +145,10 @@ export class RoadConditionsCardEditor extends LitElement {
     private changed(value: RoadConditionsCardConfig): void {
         const config: RoadConditionsCardConfig = { ...value };
         config.stations = compactStations((config.stations ?? []) as StationConfig[]);
-        // An empty title has none, as a space is the way to have none. An emptied number means the default.
-        for (const key of ["title", "icon", "list_rows"] as const) {
+        // An emptied icon is none, as one left out is the default.
+        config.icon ??= "";
+        // An empty title brings the default back, as a space is the way to have none. An emptied number means the default.
+        for (const key of ["title", "list_rows"] as const) {
             if (config[key] === "" || config[key] === undefined || config[key] === null) {
                 delete config[key];
             }
@@ -181,7 +174,7 @@ export class RoadConditionsCardEditor extends LitElement {
 
     /** The fields' helpers, for the fields that have one. */
     private helper(name: string): string | undefined {
-        return helperOf((key) => this.text(key), name);
+        return helperOf((key) => this.text(key), name, this.text("common.title"));
     }
 
     private language(): string {

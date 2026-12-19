@@ -596,63 +596,12 @@ function r5(r6) {
   return n4({ ...r6, state: true, attribute: false });
 }
 
-// src/actions.ts
-var HOLD_MS = 500;
-var DOUBLE_TAP_MS = 250;
-function hasAction(action) {
-  return action !== void 0 && action.action !== "none";
-}
-function isTappable(config) {
-  return config.tap_action === void 0 || hasAction(config.tap_action);
-}
-var GestureDetector = class {
-  constructor(config, fire) {
-    this.config = config;
-    this.fire = fire;
-    this.held = false;
-  }
-  pointerDown(event) {
-    this.held = false;
-    clearTimeout(this.holdTimer);
-    if (event.button === 0 && hasAction(this.config()?.hold_action)) {
-      this.holdTimer = setTimeout(() => {
-        this.held = true;
-        this.fire("hold");
-      }, HOLD_MS);
-    }
-  }
-  pointerUp() {
-    clearTimeout(this.holdTimer);
-  }
-  click() {
-    if (this.held) {
-      this.held = false;
-      return;
-    }
-    if (!hasAction(this.config()?.double_tap_action)) {
-      this.fire("tap");
-      return;
-    }
-    if (this.tapTimer !== void 0) {
-      clearTimeout(this.tapTimer);
-      this.tapTimer = void 0;
-      this.fire("double_tap");
-      return;
-    }
-    this.tapTimer = setTimeout(() => {
-      this.tapTimer = void 0;
-      this.fire("tap");
-    }, DOUBLE_TAP_MS);
-  }
-  dispose() {
-    clearTimeout(this.holdTimer);
-    clearTimeout(this.tapTimer);
-    this.tapTimer = void 0;
-  }
-};
-
 // src/const.ts
 var CARD_VERSION = "1.7.0";
+var DEFAULT_ICON = "mdi:road-variant";
+function iconOf({ icon }) {
+  return (icon ?? DEFAULT_ICON).trim();
+}
 var LAYOUTS = ["list", "station", "line"];
 var FIELDS = [
   "grip",
@@ -737,10 +686,10 @@ var PRECIPITATION_ICONS = {
 };
 
 // src/editor-parts.ts
-function helperOf(text, name) {
+function helperOf(text, name, title = "") {
   const key = `editor.${name}_helper`;
   const helper = text(key);
-  return helper === key ? void 0 : helper;
+  return helper === key ? void 0 : helper.replace("{title}", () => title);
 }
 function dropdown(name, values, text) {
   return {
@@ -754,18 +703,6 @@ function layoutField(layouts, text) {
 }
 function listRowsField(held) {
   return held ? [] : [{ name: "list_rows", selector: { number: { min: 1, max: 20, step: 1, mode: "box" } } }];
-}
-function interactionsSection() {
-  return {
-    type: "expandable",
-    name: "interactions",
-    flatten: true,
-    schema: [
-      { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
-      { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
-      { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } }
-    ]
-  };
 }
 function shownField(offered, label) {
   return {
@@ -858,16 +795,19 @@ var en_default = {
     name: "Road conditions",
     description: "Grip, temperatures, road surface, wind, rain and visibility from road weather stations",
     title: "Road conditions",
-    invalid_configuration: "Invalid configuration. Add at least one road weather station.",
+    invalid_configuration: "Invalid configuration. stations must be a list of road weather stations.",
     removed_options: "These options are no longer in use, {options}. Remove them. The README's section on upgrading tells more.",
-    invalid_option: "Invalid option. layout must be list, station or line, title and icon text, hide_scrollbar true or false, and hide a list of grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation and visibility.",
+    invalid_option: "Invalid option. layout must be list, station or line, title and icon text, icon_color and hide_scrollbar true or false, and hide a list of grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation and visibility.",
     invalid_rows: "Invalid rows. It must be a whole number of at least {min}.",
     invalid_height: "Invalid height. It must be a number of pixels, at least {min}.",
     invalid_list_rows: "Invalid list_rows. It must be a whole number of at least 1.",
     station_without_device: "Invalid configuration. Every station needs its device.",
     one_station: "The One station layout shows one station. Remove the extra stations, or choose the List layout.",
-    no_station: "No sensors found for this station",
-    no_readings: "No readings from this station right now"
+    choose_stations: "Add the road weather stations in the card's settings",
+    no_station: "Station not found",
+    no_stations: "{count} stations not found",
+    no_sensors: "Sensors not found",
+    no_readings: "Readings are not available right now"
   },
   labels: {
     grip: "Grip",
@@ -914,8 +854,9 @@ var en_default = {
     layout_station: "One station",
     layout_line: "Line",
     title: "Title",
-    title_helper: "Left empty, the title shown is Road conditions. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
+    title_helper: "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
     icon: "Icon",
+    icon_color: "Colour the icon by state",
     stations: "Stations",
     stations_helper: "Road weather stations of Digitraffic Live. The One station layout shows a single station. The Line layout takes several stations and shows the one with the least grip.",
     device: "Road weather station",
@@ -923,11 +864,7 @@ var en_default = {
     name_helper: "Replaces the station's own name",
     list_rows: "Greatest height of the list, in rows",
     list_rows_helper: "Rows mean the rows of a sections view. A list longer than this scrolls.",
-    shown: "Details shown",
-    interactions: "Interactions",
-    tap_action: "Tap",
-    hold_action: "Hold",
-    double_tap_action: "Double tap"
+    shown: "Details shown"
   }
 };
 
@@ -937,16 +874,19 @@ var fi_default = {
     name: "Keli",
     description: "Ties\xE4\xE4asemien pito, l\xE4mp\xF6tilat, tienpinta, tuuli, sade ja n\xE4kyvyys",
     title: "Ajokeli",
-    invalid_configuration: "Virheellinen konfiguraatio. Lis\xE4\xE4 v\xE4hint\xE4\xE4n yksi ties\xE4\xE4asema.",
+    invalid_configuration: "Virheellinen konfiguraatio. stationsin on oltava lista ties\xE4\xE4asemia.",
     removed_options: "N\xE4m\xE4 asetukset eiv\xE4t ole en\xE4\xE4 k\xE4yt\xF6ss\xE4, {options}. Poista ne. Lis\xE4tietoja README:n p\xE4ivitysosiosta.",
-    invalid_option: "Virheellinen asetus. layoutin on oltava list, station tai line, titlen ja iconin teksti\xE4, hide_scrollbarin true tai false, ja hiden lista, jossa voi olla grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation ja visibility.",
+    invalid_option: "Virheellinen asetus. layoutin on oltava list, station tai line, titlen ja iconin teksti\xE4, icon_colorin ja hide_scrollbarin true tai false, ja hiden lista, jossa voi olla grip, road_warning, road_temperature, air_temperature, road_surface, wind, precipitation ja visibility.",
     invalid_rows: "Virheellinen rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n {min}.",
     invalid_height: "Virheellinen height. Sen on oltava luku pikselein\xE4, v\xE4hint\xE4\xE4n {min}.",
     invalid_list_rows: "Virheellinen list_rows. Sen on oltava kokonaisluku, v\xE4hint\xE4\xE4n 1.",
     station_without_device: "Virheellinen konfiguraatio. Jokaiselle asemalle tarvitaan laite (device).",
     one_station: "Yhden aseman asettelu n\xE4ytt\xE4\xE4 yhden aseman. Poista ylim\xE4\xE4r\xE4iset asemat tai valitse lista-asettelu.",
-    no_station: "Asemalta ei l\xF6ytynyt sensoreita",
-    no_readings: "Asemalta ei juuri nyt saada lukemia"
+    choose_stations: "Lis\xE4\xE4 ties\xE4\xE4asemat kortin asetuksista",
+    no_station: "Asemaa ei l\xF6ydy",
+    no_stations: "{count} asemaa ei l\xF6ydy",
+    no_sensors: "Antureita ei l\xF6ydy",
+    no_readings: "Lukemat eiv\xE4t ole juuri nyt saatavilla"
   },
   labels: {
     grip: "Pito",
@@ -993,8 +933,9 @@ var fi_default = {
     layout_station: "Yksi asema",
     layout_line: "Rivi",
     title: "Otsikko",
-    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n Ajokeli. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta koko otsikkorivi piilotetaan.",
+    title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n {title}. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta koko otsikkorivi piilotetaan.",
     icon: "Kuvake",
+    icon_color: "V\xE4rit\xE4 kuvake tilan mukaan",
     stations: "Asemat",
     stations_helper: "Digitraffic Liven ties\xE4\xE4asemat. Yksi asema -asettelu n\xE4ytt\xE4\xE4 yhden aseman. Riviasettelu sallii monta asemaa ja n\xE4ytt\xE4\xE4 sen, jolla on heikoin pito.",
     device: "Ties\xE4\xE4asema",
@@ -1002,11 +943,7 @@ var fi_default = {
     name_helper: "Korvaa aseman oman nimen",
     list_rows: "Listan suurin korkeus rivein\xE4",
     list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4. T\xE4t\xE4 pidempi lista vierii.",
-    shown: "N\xE4ytett\xE4v\xE4t tiedot",
-    interactions: "Toiminnot",
-    tap_action: "Napautus",
-    hold_action: "Pitk\xE4 painallus",
-    double_tap_action: "Kaksoisnapautus"
+    shown: "N\xE4ytett\xE4v\xE4t tiedot"
   }
 };
 
@@ -1066,6 +1003,9 @@ function stationName(hass, station) {
   const device = hass.devices?.[station.device];
   return station.name || device?.name_by_user || device?.name || station.device;
 }
+function stationExists(hass, station) {
+  return Boolean(hass.devices?.[station.device]);
+}
 function reading(hass, entityId) {
   const entity = entityId ? hass.states[entityId] : void 0;
   return entity && entity.state !== "unknown" && entity.state !== "unavailable" ? entity : void 0;
@@ -1118,13 +1058,15 @@ function leastGrip(conditions) {
 }
 
 // src/editor.ts
-var DEFAULTS = { layout: "list" };
+var DEFAULTS = { layout: "list", icon: DEFAULT_ICON, icon_color: true };
 function schema(config, text) {
   const list = (config.layout ?? "list") === "list";
   return [
     layoutField(LAYOUTS, text),
     ...list ? [{ name: "title", selector: { text: {} } }] : [],
     { name: "icon", selector: { icon: {} } },
+    // The colour is the grip's, so a card that hides the grip has none to give.
+    ...iconOf(config) && !config.hide?.includes("grip") ? [{ name: "icon_color", selector: { boolean: {} } }] : [],
     {
       name: "stations",
       required: true,
@@ -1171,9 +1113,7 @@ function rest(config, text) {
   const list = (config.layout ?? "list") === "list";
   return [
     shownField(layoutFields(config), (field) => text(`labels.${field}`)),
-    ...list ? listRowsField(heightStyle(config, "grid") !== "") : [],
-    // Only the list's rows take a tap: one station's tiles open their own sensors, and the line opens its popup.
-    ...list ? [interactionsSection()] : []
+    ...list ? listRowsField(heightStyle(config, "grid") !== "") : []
   ];
 }
 function compactStations(stations) {
@@ -1229,7 +1169,8 @@ var RoadConditionsCardEditor = class extends i4 {
   changed(value) {
     const config = { ...value };
     config.stations = compactStations(config.stations ?? []);
-    for (const key of ["title", "icon", "list_rows"]) {
+    config.icon ?? (config.icon = "");
+    for (const key of ["title", "list_rows"]) {
       if (config[key] === "" || config[key] === void 0 || config[key] === null) {
         delete config[key];
       }
@@ -1252,7 +1193,7 @@ var RoadConditionsCardEditor = class extends i4 {
   }
   /** The fields' helpers, for the fields that have one. */
   helper(name) {
-    return helperOf((key) => this.text(key), name);
+    return helperOf((key) => this.text(key), name, this.text("common.title"));
   }
   language() {
     return this.hass?.locale?.language ?? this.hass?.language ?? browserLanguage();
@@ -1335,10 +1276,10 @@ function markFade(part) {
 }
 var onScroll = (event) => markFade(event.currentTarget);
 var ScrollFade = class {
-  constructor(host, parts, indicator) {
+  constructor(host, parts, hidesBar = () => false) {
     this.host = host;
     this.parts = parts;
-    this.indicator = indicator;
+    this.hidesBar = hidesBar;
     /** Each followed part with the children whose size it watches. */
     this.followed = /* @__PURE__ */ new Map();
     this.resized = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver((entries) => {
@@ -1367,8 +1308,8 @@ var ScrollFade = class {
     }
   }
   follow() {
-    const indicator = this.indicator();
-    const now = new Set(indicator === "scrollbar" ? [] : this.parts());
+    const hidesBar = this.hidesBar();
+    const now = new Set(this.parts());
     for (const part of [...this.followed.keys()]) {
       if (!now.has(part)) {
         this.forget(part);
@@ -1380,7 +1321,7 @@ var ScrollFade = class {
         this.resized?.observe(part);
       }
       part.classList.add("fades");
-      part.classList.toggle("scroll-hidden", indicator === "fade");
+      part.classList.toggle("scroll-hidden", hidesBar);
       const before = this.followed.get(part) ?? [];
       const children = [...part.children];
       before.filter((child) => !children.includes(child)).forEach((child) => this.resized?.unobserve(child));
@@ -1460,8 +1401,9 @@ var lookScroll = /* @__PURE__ */ (() => i`
         overflow-y: auto;
         scrollbar-gutter: stable;
         scrollbar-color: auto;
-        margin-inline-end: calc((var(--look-pad, 16px) + var(--look-bar, 0px)) / -2);
-        padding-inline-end: max(0px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        --look-before-bar: max(4px, (var(--look-pad, 16px) - var(--look-bar, 0px)) / 2);
+        margin-inline-end: calc(-1 * (var(--look-before-bar) + var(--look-bar, 0px)));
+        padding-inline-end: var(--look-before-bar);
     }
 
     .look-scroll::-webkit-scrollbar {
@@ -1504,9 +1446,11 @@ var lookLine = /* @__PURE__ */ (() => i`
     }
 
     /* A line inside a card of 56 px, rather than the card itself, has what the card's border leaves, or it runs past the
-       card's inside and its content sits below the middle. */
+       card's inside and its content sits below the middle. A panel view and some themes set the border's width to a 0
+       without a unit, which makes the sum invalid, so the least height fills the card where a line has no disc. */
     .look-line.look-line-inset {
         height: calc(56px - 2 * var(--ha-card-border-width, 1px));
+        min-height: min(56px, 100%);
     }
 
     .look-line-main {
@@ -1589,6 +1533,205 @@ var lookLine = /* @__PURE__ */ (() => i`
         pointer-events: none;
     }
 `)();
+var PROBLEM_ICONS = {
+  /** Nothing has been chosen in the card's settings yet. */
+  setup: "mdi:cog-outline",
+  /** What is chosen doesn't exist, or the card can't draw it. */
+  missing: "mdi:help-circle-outline",
+  /** It exists, but has no data right now. */
+  unavailable: "mdi:cloud-off-outline"
+};
+var IDS_GAP_PX = 6;
+var IDS_EDGE_PX = 8;
+var lookMessage = /* @__PURE__ */ (() => i`
+    .look-message {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--secondary-text-color);
+        --mdc-icon-size: 20px;
+    }
+
+    .look-message > ha-icon {
+        flex: none;
+        display: flex;
+    }
+
+    .look-message-text {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .look-header + .look-message:not(.look-middle) {
+        margin-top: 8px;
+    }
+
+    .look-message.look-middle {
+        flex: 1 1 auto;
+        box-sizing: border-box;
+        justify-content: center;
+        text-align: center;
+    }
+
+    .look-message.look-middle:not(.look-beside) {
+        flex-direction: column;
+        gap: 6px;
+        --mdc-icon-size: 24px;
+    }
+
+    .look-plot > .look-message.look-middle {
+        position: absolute;
+        inset: 0;
+        padding: 0 12px;
+    }
+
+    /* Beside its icon the text has one line, and the button after it stays whole. */
+    .look-message.look-beside .look-message-text {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .look-message.look-beside .look-message-words {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* A 24 px target that leaves the line 18 px high. */
+    .look-ids-button {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        width: 24px;
+        height: 24px;
+        margin: -3px 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        vertical-align: middle;
+        line-height: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        --mdc-icon-size: 16px;
+    }
+
+    .look-ids-button ha-icon {
+        display: flex;
+    }
+
+    .look-ids-button.look-pinned {
+        background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+    }
+
+    .look-ids-button:focus-visible {
+        outline: 2px solid var(--primary-color);
+    }
+
+    @media (hover: hover) {
+        .look-ids-button:hover {
+            background: color-mix(in srgb, var(--secondary-text-color) 16%, transparent);
+        }
+    }
+
+    /* The tooltip's box, in the top layer, where no card clips it. */
+    .look-ids {
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        max-width: calc(100vw - 16px);
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid var(--divider-color, rgba(127, 127, 127, 0.25));
+        background: var(--card-background-color, #fff);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        color: var(--primary-text-color);
+        font-size: 11px;
+        line-height: 15px;
+        text-align: start;
+        overflow-wrap: anywhere;
+        user-select: text;
+    }
+`)();
+var shownIds;
+function hideIds() {
+  shownIds?.togglePopover(false);
+}
+function showIds(button) {
+  const popup = button.nextElementSibling;
+  popup.togglePopover(true);
+  const at = button.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = popup;
+  const left = Math.min(at.left + at.width / 2 - width / 2, window.innerWidth - width - IDS_EDGE_PX);
+  const above = at.top - IDS_GAP_PX - height;
+  popup.style.left = `${Math.max(left, IDS_EDGE_PX)}px`;
+  popup.style.top = `${above >= IDS_EDGE_PX ? above : at.bottom + IDS_GAP_PX}px`;
+  shownIds = popup;
+  window.addEventListener("scroll", hideIds, true);
+}
+function enterIds(event) {
+  const button = event.currentTarget;
+  button.popoverTargetElement = button.nextElementSibling;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) showIds(button);
+}
+function leaveIds(event) {
+  const button = event.currentTarget;
+  if (event.pointerType === "mouse" && !button.classList.contains("look-pinned")) {
+    button.nextElementSibling.togglePopover(false);
+  }
+}
+function pinIds(event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const button = event.currentTarget;
+  if (button.classList.toggle("look-pinned")) showIds(button);
+  else button.nextElementSibling.togglePopover(false);
+}
+function closingIds(event) {
+  if (event.newState !== "closed") return;
+  const popup = event.currentTarget;
+  popup.previousElementSibling?.classList.remove("look-pinned");
+  if (shownIds === popup) {
+    shownIds = void 0;
+    window.removeEventListener("scroll", hideIds, true);
+  }
+}
+function idsInfo(ids) {
+  return b2`<button
+            class="look-ids-button"
+            type="button"
+            aria-label=${ids.join(", ")}
+            @pointerenter=${enterIds}
+            @pointerleave=${leaveIds}
+            @click=${pinIds}
+        >
+            <ha-icon icon="mdi:information-outline"></ha-icon>
+        </button>
+        <div class="look-ids" popover="auto" @beforetoggle=${closingIds} @click=${(event) => event.stopPropagation()}>
+            ${ids.map((id) => b2`<div>${id}</div>`)}
+        </div>`;
+}
+function message(classes, icon, text, ids) {
+  return b2`<div class="look-message ${classes}">
+        <ha-icon icon=${icon}></ha-icon>
+        <div class="look-message-text">
+            <span class="look-message-words" title=${classes.includes("look-beside") ? text : A}>${text}</span>
+            ${ids.length ? idsInfo(ids) : A}
+        </div>
+    </div>`;
+}
+function problem(kind, text, { ids = [], beside = false } = {}) {
+  return message(beside ? "look-middle look-beside" : "look-middle", PROBLEM_ICONS[kind], text, ids);
+}
 
 // src/styles.ts
 var cardStyles = i`
@@ -1630,13 +1773,6 @@ var cardStyles = i`
         color: inherit;
         text-align: start;
         cursor: pointer;
-    }
-
-    .message {
-        font-size: 13px;
-        line-height: 18px;
-        color: var(--secondary-text-color);
-        overflow-wrap: anywhere;
     }
 
     .grip-very_slippery {
@@ -1840,6 +1976,11 @@ var cardStyles = i`
         white-space: nowrap;
     }
 
+    /* A missing station's ID button is right after the words. */
+    .row-message {
+        flex-grow: 0;
+    }
+
     /* The grade gives way to the name only past half of the row. */
     .row-grade {
         flex: 0 1 auto;
@@ -1905,10 +2046,6 @@ var cardStyles = i`
      */
     ha-card.station .look-header {
         flex: none;
-    }
-
-    ha-card.station > .message {
-        margin-top: 12px;
     }
 
     .gauge {
@@ -2379,7 +2516,6 @@ var RoadConditionsCard = class extends i4 {
     super();
     this.narrow = false;
     this.tipAbove = false;
-    this.gestures = /* @__PURE__ */ new Map();
     this.resizes = typeof ResizeObserver === "undefined" ? void 0 : new ResizeObserver(() => this.measureSoon());
     /** A click or a tap on the rest pins the popup, or closes it again. */
     this.tipClick = (event) => {
@@ -2400,7 +2536,7 @@ var RoadConditionsCard = class extends i4 {
     new ScrollFade(
       this,
       () => this.renderRoot.querySelectorAll("ha-card > .list"),
-      () => this.config?.hide_scrollbar ? "fade" : "both"
+      () => this.config?.hide_scrollbar === true
     );
   }
   static getConfigElement() {
@@ -2412,21 +2548,22 @@ var RoadConditionsCard = class extends i4 {
   }
   setConfig(config) {
     const language = browserLanguage();
-    if (!config || stationsOf(config.stations).length === 0) {
+    if (!config || config.stations != null && !Array.isArray(config.stations)) {
       throw new Error(translate(language, "common.invalid_configuration"));
     }
-    if (stationsOf(config.stations).length !== config.stations.length) {
+    const stations = config.stations ?? [];
+    if (stationsOf(stations).length !== stations.length) {
       throw new Error(translate(language, "common.station_without_device"));
     }
     const removed = removedOptions(config);
     if (removed.length > 0) {
       throw new Error(translate(language, "common.removed_options").replace("{options}", removed.join(", ")));
     }
-    const badTypes = config.layout != null && !LAYOUTS.includes(config.layout) || config.title != null && typeof config.title !== "string" || config.icon != null && typeof config.icon !== "string" || config.hide_scrollbar != null && typeof config.hide_scrollbar !== "boolean" || config.hide != null && (!Array.isArray(config.hide) || config.hide.some((field) => !FIELDS.includes(field)));
+    const badTypes = config.layout != null && !LAYOUTS.includes(config.layout) || config.title != null && typeof config.title !== "string" || config.icon != null && typeof config.icon !== "string" || config.icon_color != null && typeof config.icon_color !== "boolean" || config.hide_scrollbar != null && typeof config.hide_scrollbar !== "boolean" || config.hide != null && (!Array.isArray(config.hide) || config.hide.some((field) => !FIELDS.includes(field)));
     if (badTypes) {
       throw new Error(translate(language, "common.invalid_option"));
     }
-    if (config.layout === "station" && config.stations.length > 1) {
+    if (config.layout === "station" && stations.length > 1) {
       throw new Error(translate(language, "common.one_station"));
     }
     if (!validRows(config, LIST_MIN_ROWS)) {
@@ -2438,7 +2575,7 @@ var RoadConditionsCard = class extends i4 {
     if (!validListRows(config)) {
       throw new Error(translate(language, "common.invalid_list_rows"));
     }
-    this.config = { ...config };
+    this.config = { ...config, stations };
     if (this.kind() !== "line") {
       this.closeTip();
     }
@@ -2486,20 +2623,20 @@ var RoadConditionsCard = class extends i4 {
     }
   }
   /**
-   * A whole section by default. Below 9 columns a station's name and values have too little room: at 6, a 320 px phone
-   * with a section background leaves the card 140 px. One station is always four rows, and the line one.
+   * A whole section, and never wider. Below 9 columns a station's name and values have too little room: at 6, a 320 px
+   * phone with a section background leaves the card 140 px. One station is always four rows, and the line one.
    */
   getGridOptions() {
     switch (this.kind()) {
       case "line":
-        return { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 };
+        return { columns: 12, min_columns: 6, max_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
       case "station": {
         const rows = this.stationRows();
-        return { columns: 12, min_columns: 12, rows, min_rows: rows, max_rows: rows };
+        return { columns: 12, min_columns: 12, max_columns: 12, rows, min_rows: rows, max_rows: rows };
       }
       default: {
         const rows = gridRows(this.config ?? {});
-        return { columns: 12, min_columns: 9, min_rows: LIST_MIN_ROWS, ...rows === void 0 ? {} : { rows } };
+        return { columns: 12, min_columns: 9, max_columns: 12, min_rows: LIST_MIN_ROWS, ...rows === void 0 ? {} : { rows } };
       }
     }
   }
@@ -2515,7 +2652,6 @@ var RoadConditionsCard = class extends i4 {
     this.resizes?.disconnect();
     this.observed = void 0;
     cancelAnimationFrame(this.frame ?? 0);
-    this.gestures.forEach((detector) => detector.dispose());
     this.closeTip();
   }
   shouldUpdate(changed) {
@@ -2575,19 +2711,22 @@ var RoadConditionsCard = class extends i4 {
   station(config) {
     const hass = this.hass;
     const sensors = this.sensors(config.device);
-    const name = stationName(hass, config);
+    const exists = stationExists(hass, config);
+    const name = exists ? stationName(hass, config) : config.name || this.text("editor.device");
     const condition = this.shows("grip") ? reading(hass, sensors.grip_condition) : void 0;
     const grip = this.shows("grip") ? reading(hass, sensors.grip) : void 0;
     const warningState = this.shows("road_warning") ? reading(hass, sensors.road_warning) : void 0;
     const warning = warningState && warningState.state !== "ok" ? this.value("road_warning", warningState, ICONS.road_warning, true) : void 0;
     const values = this.values(sensors).filter((value) => this.shows(value.key));
-    let message;
-    if (Object.keys(sensors).length === 0) {
-      message = this.text("common.no_station");
+    let trouble;
+    if (!exists) {
+      trouble = "no_station";
+    } else if (Object.keys(sensors).length === 0) {
+      trouble = "no_sensors";
     } else if (!condition && !warningState && values.length === 0) {
-      message = this.text("common.no_readings");
+      trouble = "no_readings";
     }
-    return { config, name, sensors, condition, grip, warning, values, message };
+    return { config, name, sensors, condition, grip, warning, values, trouble };
   }
   value(key, entity, icon, notable = false, text = this.format(entity)) {
     const label = this.text(`labels.${key}`);
@@ -2647,6 +2786,43 @@ var RoadConditionsCard = class extends i4 {
   find(station, key) {
     return station.values.find((value) => value.key === key);
   }
+  // ---- The header and problems ----
+  /** The icon in its disc, in the colour of the least grip among the stations given. */
+  disc(stations) {
+    const config = this.config;
+    const icon = iconOf(config);
+    const condition = stations[leastGrip(stations.map((station) => station.condition?.state))]?.condition?.state;
+    const tone = condition && config.icon_color !== false ? `--look-state: var(--road-${condition.replace(/_/g, "-")})` : "";
+    return icon ? b2`<span class="look-disc" style=${tone}><ha-icon icon=${icon}></ha-icon></span>` : A;
+  }
+  /**
+   * What keeps the whole card from showing anything: no station chosen, none of them there, or on one station and the
+   * line none with a reading. The list says the last in each station's row, under its name.
+   */
+  reason(stations, beside = false) {
+    if (stations.length === 0) {
+      return problem("setup", this.text("common.choose_stations"), { beside });
+    }
+    if (stations.every((station) => station.trouble === "no_station")) {
+      const text = this.text(stations.length === 1 ? "common.no_station" : "common.no_stations");
+      const ids = stations.map((station) => station.config.device);
+      return problem("missing", text.replace("{count}", String(ids.length)), { ids, beside });
+    }
+    if (this.kind() === "list" || stations.some((station) => !station.trouble)) {
+      return void 0;
+    }
+    return stations.some((station) => station.trouble === "no_readings") ? problem("unavailable", this.text("common.no_readings"), { beside }) : problem("missing", this.text("common.no_sensors"), { beside });
+  }
+  /** The header over a card with no station to show, with only the icon and the title or name the configuration has. */
+  ownHeader() {
+    const config = this.config;
+    const title = (this.kind() === "station" ? stationsOf(config.stations)[0]?.name : config.title)?.trim();
+    const icon = config.icon?.trim();
+    return title || icon ? b2`<div class="look-header">
+                  ${icon ? b2`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : A}
+                  ${title ? b2`<div class="look-title" title=${title}>${title}</div>` : A}
+              </div>` : A;
+  }
   // ---- The list ----
   /** The card's title, the default one when it has none, or none for a title of only spaces. */
   titleText() {
@@ -2661,27 +2837,33 @@ var RoadConditionsCard = class extends i4 {
     const style = [heightStyle(config, this.layout) || `--road-list: ${listHeight(this.sized())}px`, `--road-row: ${least}px`].join(
       "; "
     );
+    const reason = this.reason(stations);
+    if (reason) {
+      return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>${this.ownHeader()} ${reason}</ha-card>`;
+    }
     const title = this.titleText();
-    const icon = config.icon;
+    const disc = this.disc(stations);
+    const headed = title !== "" || disc !== A;
     return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>
-            ${title || icon ? b2`<div class="look-header">
-                          ${icon ? b2`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : A}
+            ${headed ? b2`<div class="look-header">
+                          ${disc}
                           <div class="look-title" title=${title}>${title}</div>
                       </div>` : A}
-            <div class="list look-scroll ${title || icon ? "" : "headless"}">${stations.map((station) => this.row(station))}</div>
+            <div class="list look-scroll ${headed ? "" : "headless"}">${stations.map((station) => this.row(station))}</div>
         </ha-card>`;
   }
   /**
    * A station as a row of three lines: its name and grade, then its road weather warning, road temperature and surface,
    * then its wind and any freezing or heavy precipitation, with the small scale at the end. A value that doesn't fit
-   * goes whole, as `fit` measures, so the whole of them is the second and third lines' tooltip.
+   * goes whole, as `fit` measures, so the whole of them is the second and third lines' tooltip. It opens the station's
+   * grip condition, or its road temperature without one.
    */
   row(station) {
-    const second = station.message ? [] : [station.warning, this.find(station, "road_temperature"), this.find(station, "road_surface")].filter(
+    const second = station.trouble ? [] : [station.warning, this.find(station, "road_temperature"), this.find(station, "road_surface")].filter(
       (value) => !!value
     );
     const precip = this.find(station, "precipitation");
-    const third = station.message ? [] : [this.find(station, "wind"), precip?.notable ? precip : void 0].filter((value) => !!value);
+    const third = station.trouble ? [] : [this.find(station, "wind"), precip?.notable ? precip : void 0].filter((value) => !!value);
     const spoken = [
       station.name,
       this.gradeText(station),
@@ -2689,38 +2871,25 @@ var RoadConditionsCard = class extends i4 {
       ...third.map((value) => value.spoken)
     ].filter(Boolean).join(", ");
     const [hasSecond, hasThird] = this.rowLines();
-    const message = station.message ? b2`<span class="row-message" title=${station.message}>${station.message}</span>` : void 0;
+    const why = station.trouble ? this.text(`common.${station.trouble}`) : "";
+    const message2 = why ? b2`<span class="row-message" title=${why}>${why}</span>${station.trouble === "no_station" ? idsInfo([station.config.device]) : A}` : void 0;
     const content = b2`
             <span class="ln first">
                 <span class="row-name" title=${station.name}>${station.name}</span>
                 ${this.grade(station)}
             </span>
             ${hasSecond ? b2`<span class="ln">
-                          ${message ?? b2`<span class="vals" title=${second.map((value) => value.spoken).join(", ")}>${second.map((value) => this.inline(value))}</span>`}
+                          ${message2 ?? b2`<span class="vals" title=${second.map((value) => value.spoken).join(", ")}>${second.map((value) => this.inline(value))}</span>`}
                       </span>` : A}
             ${hasThird ? b2`<span class="ln">
-                          ${message && !hasSecond ? message : b2`<span class="vals" title=${third.map((value) => value.spoken).join(", ")}
+                          ${message2 && !hasSecond ? message2 : b2`<span class="vals" title=${third.map((value) => value.spoken).join(", ")}
                                         >${third.map((value) => this.inline(value))}</span
                                     >`}
                           ${station.condition ? this.scale(station.condition.state, "small") : A}
                       </span>` : A}
         `;
     const target = station.sensors.grip_condition ?? station.sensors.road_temperature;
-    if (!target || !this.answers()) {
-      return b2`<div class="row">${content}</div>`;
-    }
-    const gestures = this.gesturesFor(target);
-    return b2`<button
-            class="row"
-            aria-label=${spoken}
-            @pointerdown=${(event) => gestures.pointerDown(event)}
-            @pointerup=${() => gestures.pointerUp()}
-            @pointercancel=${() => gestures.pointerUp()}
-            @pointerleave=${() => gestures.pointerUp()}
-            @click=${() => gestures.click()}
-        >
-            ${content}
-        </button>`;
+    return target ? b2`<button class="row" aria-label=${spoken} @click=${() => this.moreInfo(target)}>${content}</button>` : b2`<div class="row">${content}</div>`;
   }
   /**
    * Which of a row's second and third lines the config leaves anything on. A row is 76 to 88 px with all three lines,
@@ -2752,54 +2921,27 @@ var RoadConditionsCard = class extends i4 {
     }
     return station.grip ? `${this.format(station.condition)} ${this.format(station.grip)}` : this.format(station.condition);
   }
-  /** Whether a row does anything: a tap by default, or a hold or double tap the card has an action for. */
-  answers() {
-    const config = this.config;
-    const acts = (action) => action !== void 0 && action.action !== "none";
-    return isTappable(config) || acts(config.hold_action) || acts(config.double_tap_action);
-  }
-  gesturesFor(entity) {
-    let detector = this.gestures.get(entity);
-    if (!detector) {
-      detector = new GestureDetector(
-        () => this.config,
-        (gesture) => this.act(entity, gesture)
-      );
-      this.gestures.set(entity, detector);
-    }
-    return detector;
-  }
-  act(entity, gesture) {
-    const { tap_action, hold_action, double_tap_action } = this.config ?? {};
-    this.dispatchEvent(
-      new CustomEvent("hass-action", {
-        detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
-        bubbles: true,
-        composed: true
-      })
-    );
-  }
   // ---- One station ----
   /**
    * One station's card, its rows from what the config shows (`stationRows`): its name with its road weather warning, the
    * grade on the scale, and the tiles, a dash in a tile with no reading. Each tile opens its sensor.
    */
   single(station) {
-    const tone = station.condition ? `--look-state: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
     const style = `height: ${rowsHeight(this.stationRows())}px`;
     const classes = ["station", this.narrow && "narrow", !this.shows("grip") && "compact"].filter(Boolean).join(" ");
+    const reason = this.reason(station ? [station] : []);
+    if (!station || station.trouble === "no_station") {
+      return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>${this.ownHeader()} ${reason}</ha-card>`;
+    }
     const header = b2`<div class="look-header">
-            <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
+            ${this.disc([station])}
             <div class="look-title" title=${station.name}>${station.name}</div>
             ${station.warning ? b2`<button class="pill warn" title=${station.warning.spoken} @click=${() => this.moreInfo(station.warning?.entity)}>
                           <ha-icon icon=${ICONS.road_warning}></ha-icon>${station.warning.text}
                       </button>` : A}
         </div>`;
-    if (station.message) {
-      return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>
-                ${header}
-                <div class="message">${station.message}</div>
-            </ha-card>`;
+    if (reason) {
+      return b2`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>${header} ${reason}</ha-card>`;
     }
     const condition = station.condition;
     const tiles = this.tileFields();
@@ -2856,9 +2998,12 @@ var RoadConditionsCard = class extends i4 {
    * a road weather warning at the right. The disc is in its grade's colour. The rest opens a popup of every station.
    */
   line(stations) {
+    const reason = this.reason(stations, true);
+    if (reason) {
+      return b2`<ha-card class="line look-line" lang=${this.textLanguage()}>${reason}</ha-card>`;
+    }
     const least = leastGrip(stations.map((station2) => station2.condition?.state));
-    const station = stations[Math.max(least, 0)];
-    const tone = station.condition ? `--look-state: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
+    const station = stations[least] ?? stations.find((item) => !item.trouble);
     const warned = stations.filter((item) => item.warning).length;
     const temperature = this.find(station, "road_temperature");
     const warnings = this.text(warned === 1 ? "line.warnings_one" : "line.warnings_other").replace("{count}", String(warned));
@@ -2870,7 +3015,7 @@ var RoadConditionsCard = class extends i4 {
     const spoken = [station.name, this.gradeText(station), temperature?.spoken, warned ? warnings : ""].filter(Boolean).join(", ");
     return b2`<ha-card class="line" lang=${this.textLanguage()}>
             <div class="look-line look-line-inset">
-                <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
+                ${this.disc(stations)}
                 <span class="look-line-main" title=${station.name}>${station.name}</span>
                 <button
                     class="line-tip-target ${this.tip === "pinned" ? "open" : ""}"
@@ -2895,7 +3040,7 @@ var RoadConditionsCard = class extends i4 {
     return b2`<div class="tip ${this.tip ?? ""} ${this.tipAbove ? "above" : ""}" ?hidden=${!this.tip} role="tooltip">
             <div class="tip-in look-scroll">
                 ${stations.map((station) => {
-      const facts = station.message ? [station.message] : [
+      const facts = station.trouble ? [this.text(`common.${station.trouble}`)] : [
         this.gradeText(station),
         this.find(station, "road_temperature")?.spoken,
         this.find(station, "wind")?.spoken
@@ -3021,9 +3166,13 @@ var RoadConditionsCard = class extends i4 {
    */
   fillRows(card) {
     const list = card.querySelector(":scope > .list");
-    if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "" || !list) {
+    if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "") {
       card.style.minHeight = "";
       list?.style.removeProperty("max-height");
+      return;
+    }
+    if (!list) {
+      card.style.minHeight = `${rowsHeight(LIST_MIN_ROWS)}px`;
       return;
     }
     card.style.minHeight = "";
@@ -3062,7 +3211,7 @@ var RoadConditionsCard = class extends i4 {
     return LANGUAGE_CODES.includes(code) ? code : "en";
   }
   static get styles() {
-    return [lookHeader, lookScroll, lookLine, fadeStyles, cardStyles];
+    return [lookHeader, lookScroll, lookLine, lookMessage, fadeStyles, cardStyles];
   }
 };
 __decorateClass([

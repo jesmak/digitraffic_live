@@ -24,6 +24,9 @@
     "abort": {
       "single_instance_allowed": "Digitraffic Live on jo käytössä. Lisää syötteitä integraation sivulta.",
       "reconfigure_successful": "Asetukset tallennettu."
+    },
+    "create_entry": {
+      "default": "Kelikortin resurssi on nyt lisätty. Päivitä selain, jotta kortti on käytettävissä ja näkyy korttivalitsimessa."
     }
   },
   "config_subentries": {
@@ -48,7 +51,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "ship_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
             "icebreakers": "Käyttää talvimerenkulun tietoja. Jäänmurtajat näytetään muista suodattimista riippumatta.",
             "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
@@ -69,7 +72,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "ship_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
             "icebreakers": "Käyttää talvimerenkulun tietoja. Jäänmurtajat näytetään muista suodattimista riippumatta.",
             "max_age_minutes": "Alukset, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
@@ -107,7 +110,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "route": "Vain junat, jotka pysähtyvät jokaisella valitulla asemalla, esim. Lappeenranta, tai Helsinki ja Lappeenranta.",
             "categories": "Jätä tyhjäksi, niin mukana ovat kaikki junatyypit.",
             "area": "Käytössä vain, kun \"Rajaa alueeseen\" on päällä.",
@@ -131,7 +134,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "route": "Vain junat, jotka pysähtyvät jokaisella valitulla asemalla, esim. Lappeenranta, tai Helsinki ja Lappeenranta.",
             "categories": "Jätä tyhjäksi, niin mukana ovat kaikki junatyypit.",
             "area": "Käytössä vain, kun \"Rajaa alueeseen\" on päällä.",
@@ -170,7 +173,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "message_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
             "upcoming_days": "Päivää eteenpäin. 0 näyttää vain nyt voimassa olevat tietyöt."
           }
@@ -186,7 +189,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "message_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit.",
             "upcoming_days": "Päivää eteenpäin. 0 näyttää vain nyt voimassa olevat tietyöt."
           }
@@ -220,7 +223,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "tasks": "Jätä tyhjäksi, niin mukana ovat kaikki tehtävät.",
             "max_age_minutes": "Ajoneuvot, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
             "route_hours": "Tuntia, enintään 24. Käytössä vain, kun reitit näytetään."
@@ -239,7 +242,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "tasks": "Jätä tyhjäksi, niin mukana ovat kaikki tehtävät.",
             "max_age_minutes": "Ajoneuvot, joiden viimeisin sijainti on tätä vanhempi, jätetään pois.",
             "route_hours": "Tuntia, enintään 24. Käytössä vain, kun reitit näytetään."
@@ -263,7 +266,7 @@
       "step": {
         "user": {
           "title": "Kelisyöte",
-          "description": "Fintrafficin ajokeli alueen pääteiden osuuksilla nyt tai ennusteena enintään 12 tunnin päähän. Sensorin tila on huonon kelin osuuksien määrä.",
+          "description": "Fintrafficin ajokeli alueen pääteiden osuuksilla nyt tai ennusteena enintään 12 tunnin päähän. Anturin tila on huonon kelin osuuksien määrä.",
           "data": {
             "name": "Nimi",
             "area": "Alue",
@@ -272,13 +275,13 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "only_poor": "Jätä pois osuudet, joilla on normaali ajokeli."
           }
         },
         "reconfigure": {
           "title": "Kelisyöte",
-          "description": "Fintrafficin ajokeli alueen pääteiden osuuksilla nyt tai ennusteena enintään 12 tunnin päähän. Sensorin tila on huonon kelin osuuksien määrä.",
+          "description": "Fintrafficin ajokeli alueen pääteiden osuuksilla nyt tai ennusteena enintään 12 tunnin päähän. Anturin tila on huonon kelin osuuksien määrä.",
           "data": {
             "name": "Nimi",
             "area": "Alue",
@@ -287,7 +290,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "only_poor": "Jätä pois osuudet, joilla on normaali ajokeli."
           }
         }
@@ -317,7 +320,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "marker_value": "Näytetään aseman merkissä. Molemmat lämpötilat näkyvät ponnahdusikkunassa."
           }
         },
@@ -331,7 +334,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "marker_value": "Näytetään aseman merkissä. Molemmat lämpötilat näkyvät ponnahdusikkunassa."
           }
         }
@@ -360,7 +363,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi."
+            "name": "Myös syötteen anturin nimi."
           }
         },
         "reconfigure": {
@@ -372,7 +375,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi."
+            "name": "Myös syötteen anturin nimi."
           }
         }
       },
@@ -400,7 +403,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi."
+            "name": "Myös syötteen anturin nimi."
           }
         },
         "reconfigure": {
@@ -412,7 +415,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi."
+            "name": "Myös syötteen anturin nimi."
           }
         }
       },
@@ -441,7 +444,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "restriction_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit. Alue, jolla on useita rajoituksia, on mukana, kun yksi niistä on valittu."
           }
         },
@@ -455,7 +458,7 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös syötteen sensorin nimi.",
+            "name": "Myös syötteen anturin nimi.",
             "restriction_types": "Jätä tyhjäksi, niin mukana ovat kaikki tyypit. Alue, jolla on useita rajoituksia, on mukana, kun yksi niistä on valittu."
           }
         }
@@ -487,10 +490,10 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös sensorin nimi.",
-            "direction": "Molemmat luo kaksi sensoria, toisen lähtevistä ja toisen saapuvista junista. Ei muutettavissa lisäämisen jälkeen.",
+            "name": "Myös anturin nimi.",
+            "direction": "Molemmat luo kaksi anturia, toisen lähtevistä ja toisen saapuvista junista. Ei muutettavissa lisäämisen jälkeen.",
             "stops_at": "Vain junat, jotka pysähtyvät myöhemmin tällä asemalla, esim. Helsingistä vain Lappeenrantaan kulkevat. Rajaa vain lähteviä junia. Jätä tyhjäksi, niin mukana ovat kaikki.",
-            "departures": "Kuinka monta seuraavaa junaa kukin sensori listaa, 1–20. Perutut vuorot niiden välissä näkyvät lisäksi, ja saapuvissa näytetään enintään kaksi viimeisintä saapunutta tai peruttua."
+            "departures": "Kuinka monta seuraavaa junaa kukin anturi listaa, 1–20. Perutut vuorot niiden välissä näkyvät lisäksi, ja saapuvissa näytetään enintään kaksi viimeisintä saapunutta tai peruttua."
           }
         },
         "reconfigure": {
@@ -504,9 +507,9 @@
             "refresh_seconds": "Päivitysväli"
           },
           "data_description": {
-            "name": "Myös sensorin nimi.",
+            "name": "Myös anturin nimi.",
             "stops_at": "Vain junat, jotka pysähtyvät myöhemmin tällä asemalla, esim. Helsingistä vain Lappeenrantaan kulkevat. Rajaa vain lähteviä junia. Jätä tyhjäksi, niin mukana ovat kaikki.",
-            "departures": "Kuinka monta seuraavaa junaa kukin sensori listaa, 1–20. Perutut vuorot niiden välissä näkyvät lisäksi, ja saapuvissa näytetään enintään kaksi viimeisintä saapunutta tai peruttua."
+            "departures": "Kuinka monta seuraavaa junaa kukin anturi listaa, 1–20. Perutut vuorot niiden välissä näkyvät lisäksi, ja saapuvissa näytetään enintään kaksi viimeisintä saapunutta tai peruttua."
           }
         }
       },
@@ -546,7 +549,7 @@
           "data_description": {
             "winter_location": "Sataman liikennerajoitukset ja keskeytykset.",
             "port_calls": "Sataman saapuvat ja lähtevät alukset.",
-            "departures": "Kuinka monta seuraavaa alusta kukin sensori listaa, 1–20. Saapuvissa näytetään lisäksi enintään kaksi viimeksi saapunutta."
+            "departures": "Kuinka monta seuraavaa alusta kukin anturi listaa, 1–20. Saapuvissa näytetään lisäksi enintään kaksi viimeksi saapunutta."
           }
         },
         "reconfigure": {
@@ -560,7 +563,7 @@
           "data_description": {
             "winter_location": "Sataman liikennerajoitukset ja keskeytykset.",
             "port_calls": "Sataman saapuvat ja lähtevät alukset.",
-            "departures": "Kuinka monta seuraavaa alusta kukin sensori listaa, 1–20. Saapuvissa näytetään lisäksi enintään kaksi viimeksi saapunutta."
+            "departures": "Kuinka monta seuraavaa alusta kukin anturi listaa, 1–20. Saapuvissa näytetään lisäksi enintään kaksi viimeksi saapunutta."
           }
         }
       },

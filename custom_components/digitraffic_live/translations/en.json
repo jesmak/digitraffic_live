@@ -24,6 +24,9 @@
     "abort": {
       "single_instance_allowed": "Digitraffic Live is already set up. Add more feeds from the integration page.",
       "reconfigure_successful": "Settings saved."
+    },
+    "create_entry": {
+      "default": "The road conditions card's resource has now been added. Refresh your browser to make the card usable and visible in the card picker."
     }
   },
   "config_subentries": {

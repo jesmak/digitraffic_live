@@ -10,13 +10,11 @@ import { LitElement, html, nothing, svg } from "lit";
 import type { CSSResultGroup, PropertyValues, TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 
-import { GestureDetector, isTappable } from "./actions";
-import type { Gesture } from "./actions";
-import { CARD_VERSION, DEFAULT_LIST_ROWS, FIELDS, HEAVY, ICONS, LAYOUTS, LIST_MIN_ROWS } from "./const";
+import { CARD_VERSION, DEFAULT_LIST_ROWS, FIELDS, HEAVY, ICONS, LAYOUTS, LIST_MIN_ROWS, iconOf } from "./const";
 import type { SensorKey } from "./const";
 import "./editor";
 import { ScrollFade, fadeStyles } from "./fade";
-import type { ActionConfig, HassEntity, HomeAssistant } from "./hass";
+import type { HassEntity, HomeAssistant } from "./hass";
 import {
     cardSize,
     filledHeights,
@@ -30,7 +28,7 @@ import {
     validRows,
 } from "./list-size";
 import { LANGUAGE_CODES, browserLanguage, translate } from "./localize/localize";
-import { lookHeader, lookLine, lookScroll, markBar } from "./look";
+import { idsInfo, lookHeader, lookLine, lookMessage, lookScroll, markBar, problem } from "./look";
 import {
     leastGrip,
     precipitation,
@@ -38,6 +36,7 @@ import {
     scale,
     showGusts,
     stationDevices,
+    stationExists,
     stationName,
     stationSensors,
     stationsOf,
@@ -81,8 +80,8 @@ interface Station {
     grip?: HassEntity;
     warning?: Value;
     values: Value[];
-    /** Why the station shows nothing: it has no sensors, or none has a reading. */
-    message?: string;
+    /** Why the station shows nothing: it isn't there, it has no sensors, or none has a reading. */
+    trouble?: "no_station" | "no_sensors" | "no_readings";
 }
 
 /** Under this width of card its padding is 12 px rather than 16. */
@@ -113,7 +112,6 @@ export class RoadConditionsCard extends LitElement {
     @state() private tip: "shown" | "pinned" | undefined;
     @state() private tipAbove = false;
     private sensorCache?: { entities: HomeAssistant["entities"]; byDevice: Map<string, Sensors> };
-    private readonly gestures = new Map<string, GestureDetector>();
     private frame?: number;
     private observed?: Element;
     private readonly resizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => this.measureSoon());
@@ -124,7 +122,7 @@ export class RoadConditionsCard extends LitElement {
         new ScrollFade(
             this,
             () => this.renderRoot.querySelectorAll<HTMLElement>("ha-card > .list"),
-            () => (this.config?.hide_scrollbar ? "fade" : "both"),
+            () => this.config?.hide_scrollbar === true,
         );
     }
 
@@ -139,11 +137,12 @@ export class RoadConditionsCard extends LitElement {
 
     public setConfig(config: RoadConditionsCardConfig): void {
         const language = browserLanguage();
-        if (!config || stationsOf(config.stations).length === 0) {
+        if (!config || (config.stations != null && !Array.isArray(config.stations))) {
             throw new Error(translate(language, "common.invalid_configuration"));
         }
+        const stations = config.stations ?? [];
         // A station whose device is misspelt would otherwise vanish from the card without a word.
-        if (stationsOf(config.stations).length !== config.stations.length) {
+        if (stationsOf(stations).length !== stations.length) {
             throw new Error(translate(language, "common.station_without_device"));
         }
         const removed = removedOptions(config);
@@ -154,12 +153,13 @@ export class RoadConditionsCard extends LitElement {
             (config.layout != null && !LAYOUTS.includes(config.layout)) ||
             (config.title != null && typeof config.title !== "string") ||
             (config.icon != null && typeof config.icon !== "string") ||
+            (config.icon_color != null && typeof config.icon_color !== "boolean") ||
             (config.hide_scrollbar != null && typeof config.hide_scrollbar !== "boolean") ||
             (config.hide != null && (!Array.isArray(config.hide) || config.hide.some((field) => !FIELDS.includes(field))));
         if (badTypes) {
             throw new Error(translate(language, "common.invalid_option"));
         }
-        if (config.layout === "station" && config.stations.length > 1) {
+        if (config.layout === "station" && stations.length > 1) {
             throw new Error(translate(language, "common.one_station"));
         }
         if (!validRows(config, LIST_MIN_ROWS)) {
@@ -171,7 +171,7 @@ export class RoadConditionsCard extends LitElement {
         if (!validListRows(config)) {
             throw new Error(translate(language, "common.invalid_list_rows"));
         }
-        this.config = { ...config };
+        this.config = { ...config, stations };
         if (this.kind() !== "line") {
             this.closeTip();
         }
@@ -226,20 +226,20 @@ export class RoadConditionsCard extends LitElement {
     }
 
     /**
-     * A whole section by default. Below 9 columns a station's name and values have too little room: at 6, a 320 px phone
-     * with a section background leaves the card 140 px. One station is always four rows, and the line one.
+     * A whole section, and never wider. Below 9 columns a station's name and values have too little room: at 6, a 320 px
+     * phone with a section background leaves the card 140 px. One station is always four rows, and the line one.
      */
     public getGridOptions(): Record<string, unknown> {
         switch (this.kind()) {
             case "line":
-                return { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 };
+                return { columns: 12, min_columns: 6, max_columns: 12, rows: 1, min_rows: 1, max_rows: 1 };
             case "station": {
                 const rows = this.stationRows();
-                return { columns: 12, min_columns: 12, rows, min_rows: rows, max_rows: rows };
+                return { columns: 12, min_columns: 12, max_columns: 12, rows, min_rows: rows, max_rows: rows };
             }
             default: {
                 const rows = gridRows(this.config ?? {});
-                return { columns: 12, min_columns: 9, min_rows: LIST_MIN_ROWS, ...(rows === undefined ? {} : { rows }) };
+                return { columns: 12, min_columns: 9, max_columns: 12, min_rows: LIST_MIN_ROWS, ...(rows === undefined ? {} : { rows }) };
             }
         }
     }
@@ -259,7 +259,6 @@ export class RoadConditionsCard extends LitElement {
         this.resizes?.disconnect();
         this.observed = undefined;
         cancelAnimationFrame(this.frame ?? 0);
-        this.gestures.forEach((detector) => detector.dispose());
         this.closeTip();
     }
 
@@ -333,21 +332,25 @@ export class RoadConditionsCard extends LitElement {
     private station(config: StationConfig): Station {
         const hass = this.hass as HomeAssistant;
         const sensors = this.sensors(config.device);
-        const name = stationName(hass, config);
+        const exists = stationExists(hass, config);
+        // Without the device its name would be its id.
+        const name = exists ? stationName(hass, config) : config.name || this.text("editor.device");
         const condition = this.shows("grip") ? reading(hass, sensors.grip_condition) : undefined;
         const grip = this.shows("grip") ? reading(hass, sensors.grip) : undefined;
         const warningState = this.shows("road_warning") ? reading(hass, sensors.road_warning) : undefined;
         const warning =
             warningState && warningState.state !== "ok" ? this.value("road_warning", warningState, ICONS.road_warning, true) : undefined;
         const values = this.values(sensors).filter((value) => this.shows(value.key as Field));
-        let message: string | undefined;
-        if (Object.keys(sensors).length === 0) {
-            message = this.text("common.no_station");
+        let trouble: Station["trouble"];
+        if (!exists) {
+            trouble = "no_station";
+        } else if (Object.keys(sensors).length === 0) {
+            trouble = "no_sensors";
         } else if (!condition && !warningState && values.length === 0) {
             // The integration keeps its sensors when it can't reach the station; they are all unavailable then.
-            message = this.text("common.no_readings");
+            trouble = "no_readings";
         }
-        return { config, name, sensors, condition, grip, warning, values, message };
+        return { config, name, sensors, condition, grip, warning, values, trouble };
     }
 
     private value(key: string, entity: HassEntity, icon: string, notable = false, text = this.format(entity)): Value {
@@ -416,6 +419,51 @@ export class RoadConditionsCard extends LitElement {
         return station.values.find((value) => value.key === key);
     }
 
+    // ---- The header and problems ----
+
+    /** The icon in its disc, in the colour of the least grip among the stations given. */
+    private disc(stations: Station[]): TemplateResult | typeof nothing {
+        const config = this.config as RoadConditionsCardConfig;
+        const icon = iconOf(config);
+        const condition = stations[leastGrip(stations.map((station) => station.condition?.state))]?.condition?.state;
+        const tone = condition && config.icon_color !== false ? `--look-state: var(--road-${condition.replace(/_/g, "-")})` : "";
+        return icon ? html`<span class="look-disc" style=${tone}><ha-icon icon=${icon}></ha-icon></span>` : nothing;
+    }
+
+    /**
+     * What keeps the whole card from showing anything: no station chosen, none of them there, or on one station and the
+     * line none with a reading. The list says the last in each station's row, under its name.
+     */
+    private reason(stations: Station[], beside = false): TemplateResult | undefined {
+        if (stations.length === 0) {
+            return problem("setup", this.text("common.choose_stations"), { beside });
+        }
+        if (stations.every((station) => station.trouble === "no_station")) {
+            const text = this.text(stations.length === 1 ? "common.no_station" : "common.no_stations");
+            const ids = stations.map((station) => station.config.device);
+            return problem("missing", text.replace("{count}", String(ids.length)), { ids, beside });
+        }
+        if (this.kind() === "list" || stations.some((station) => !station.trouble)) {
+            return undefined;
+        }
+        return stations.some((station) => station.trouble === "no_readings")
+            ? problem("unavailable", this.text("common.no_readings"), { beside })
+            : problem("missing", this.text("common.no_sensors"), { beside });
+    }
+
+    /** The header over a card with no station to show, with only the icon and the title or name the configuration has. */
+    private ownHeader(): TemplateResult | typeof nothing {
+        const config = this.config as RoadConditionsCardConfig;
+        const title = (this.kind() === "station" ? stationsOf(config.stations)[0]?.name : config.title)?.trim();
+        const icon = config.icon?.trim();
+        return title || icon
+            ? html`<div class="look-header">
+                  ${icon ? html`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : nothing}
+                  ${title ? html`<div class="look-title" title=${title}>${title}</div>` : nothing}
+              </div>`
+            : nothing;
+    }
+
     // ---- The list ----
 
     /** The card's title, the default one when it has none, or none for a title of only spaces. */
@@ -432,34 +480,40 @@ export class RoadConditionsCard extends LitElement {
         const style = [heightStyle(config, this.layout) || `--road-list: ${listHeight(this.sized())}px`, `--road-row: ${least}px`].join(
             "; ",
         );
+        const reason = this.reason(stations);
+        if (reason) {
+            return html`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>${this.ownHeader()} ${reason}</ha-card>`;
+        }
         const title = this.titleText();
-        const icon = config.icon;
+        const disc = this.disc(stations);
+        const headed = title !== "" || disc !== nothing;
         return html`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>
             ${
-                title || icon
+                headed
                     ? html`<div class="look-header">
-                          ${icon ? html`<span class="look-disc"><ha-icon icon=${icon}></ha-icon></span>` : nothing}
+                          ${disc}
                           <div class="look-title" title=${title}>${title}</div>
                       </div>`
                     : nothing
             }
-            <div class="list look-scroll ${title || icon ? "" : "headless"}">${stations.map((station) => this.row(station))}</div>
+            <div class="list look-scroll ${headed ? "" : "headless"}">${stations.map((station) => this.row(station))}</div>
         </ha-card>`;
     }
 
     /**
      * A station as a row of three lines: its name and grade, then its road weather warning, road temperature and surface,
      * then its wind and any freezing or heavy precipitation, with the small scale at the end. A value that doesn't fit
-     * goes whole, as `fit` measures, so the whole of them is the second and third lines' tooltip.
+     * goes whole, as `fit` measures, so the whole of them is the second and third lines' tooltip. It opens the station's
+     * grip condition, or its road temperature without one.
      */
     private row(station: Station): TemplateResult {
-        const second = station.message
+        const second = station.trouble
             ? []
             : [station.warning, this.find(station, "road_temperature"), this.find(station, "road_surface")].filter(
                   (value): value is Value => !!value,
               );
         const precip = this.find(station, "precipitation");
-        const third = station.message
+        const third = station.trouble
             ? []
             : [this.find(station, "wind"), precip?.notable ? precip : undefined].filter((value): value is Value => !!value);
         const spoken = [
@@ -471,7 +525,12 @@ export class RoadConditionsCard extends LitElement {
             .filter(Boolean)
             .join(", ");
         const [hasSecond, hasThird] = this.rowLines();
-        const message = station.message ? html`<span class="row-message" title=${station.message}>${station.message}</span>` : undefined;
+        const why = station.trouble ? this.text(`common.${station.trouble}`) : "";
+        const message = why
+            ? html`<span class="row-message" title=${why}>${why}</span>${
+                      station.trouble === "no_station" ? idsInfo([station.config.device]) : nothing
+                  }`
+            : undefined;
         const content = html`
             <span class="ln first">
                 <span class="row-name" title=${station.name}>${station.name}</span>
@@ -500,21 +559,9 @@ export class RoadConditionsCard extends LitElement {
             }
         `;
         const target = station.sensors.grip_condition ?? station.sensors.road_temperature;
-        if (!target || !this.answers()) {
-            return html`<div class="row">${content}</div>`;
-        }
-        const gestures = this.gesturesFor(target);
-        return html`<button
-            class="row"
-            aria-label=${spoken}
-            @pointerdown=${(event: PointerEvent) => gestures.pointerDown(event)}
-            @pointerup=${() => gestures.pointerUp()}
-            @pointercancel=${() => gestures.pointerUp()}
-            @pointerleave=${() => gestures.pointerUp()}
-            @click=${() => gestures.click()}
-        >
-            ${content}
-        </button>`;
+        return target
+            ? html`<button class="row" aria-label=${spoken} @click=${() => this.moreInfo(target)}>${content}</button>`
+            : html`<div class="row">${content}</div>`;
     }
 
     /**
@@ -551,48 +598,21 @@ export class RoadConditionsCard extends LitElement {
         return station.grip ? `${this.format(station.condition)} ${this.format(station.grip)}` : this.format(station.condition);
     }
 
-    /** Whether a row does anything: a tap by default, or a hold or double tap the card has an action for. */
-    private answers(): boolean {
-        const config = this.config as RoadConditionsCardConfig;
-        const acts = (action: ActionConfig | undefined) => action !== undefined && action.action !== "none";
-        return isTappable(config) || acts(config.hold_action) || acts(config.double_tap_action);
-    }
-
-    private gesturesFor(entity: string): GestureDetector {
-        let detector = this.gestures.get(entity);
-        if (!detector) {
-            detector = new GestureDetector(
-                () => this.config,
-                (gesture) => this.act(entity, gesture),
-            );
-            this.gestures.set(entity, detector);
-        }
-        return detector;
-    }
-
-    private act(entity: string, gesture: Gesture): void {
-        const { tap_action, hold_action, double_tap_action } = this.config ?? {};
-        this.dispatchEvent(
-            new CustomEvent("hass-action", {
-                detail: { config: { entity, tap_action, hold_action, double_tap_action }, action: gesture },
-                bubbles: true,
-                composed: true,
-            }),
-        );
-    }
-
     // ---- One station ----
 
     /**
      * One station's card, its rows from what the config shows (`stationRows`): its name with its road weather warning, the
      * grade on the scale, and the tiles, a dash in a tile with no reading. Each tile opens its sensor.
      */
-    private single(station: Station): TemplateResult {
-        const tone = station.condition ? `--look-state: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
+    private single(station: Station | undefined): TemplateResult {
         const style = `height: ${rowsHeight(this.stationRows())}px`;
         const classes = ["station", this.narrow && "narrow", !this.shows("grip") && "compact"].filter(Boolean).join(" ");
+        const reason = this.reason(station ? [station] : []);
+        if (!station || station.trouble === "no_station") {
+            return html`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>${this.ownHeader()} ${reason}</ha-card>`;
+        }
         const header = html`<div class="look-header">
-            <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
+            ${this.disc([station])}
             <div class="look-title" title=${station.name}>${station.name}</div>
             ${
                 station.warning
@@ -602,11 +622,8 @@ export class RoadConditionsCard extends LitElement {
                     : nothing
             }
         </div>`;
-        if (station.message) {
-            return html`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>
-                ${header}
-                <div class="message">${station.message}</div>
-            </ha-card>`;
+        if (reason) {
+            return html`<ha-card class=${classes} style=${style} lang=${this.textLanguage()}>${header} ${reason}</ha-card>`;
         }
         const condition = station.condition;
         const tiles = this.tileFields();
@@ -676,9 +693,13 @@ export class RoadConditionsCard extends LitElement {
      * a road weather warning at the right. The disc is in its grade's colour. The rest opens a popup of every station.
      */
     private line(stations: Station[]): TemplateResult {
+        const reason = this.reason(stations, true);
+        if (reason) {
+            return html`<ha-card class="line look-line" lang=${this.textLanguage()}>${reason}</ha-card>`;
+        }
         const least = leastGrip(stations.map((station) => station.condition?.state));
-        const station = stations[Math.max(least, 0)];
-        const tone = station.condition ? `--look-state: var(--road-${station.condition.state.replace(/_/g, "-")})` : "";
+        // Without any grip the first station that has something to show.
+        const station = stations[least] ?? stations.find((item) => !item.trouble)!;
         const warned = stations.filter((item) => item.warning).length;
         const temperature = this.find(station, "road_temperature");
         const warnings = this.text(warned === 1 ? "line.warnings_one" : "line.warnings_other").replace("{count}", String(warned));
@@ -692,7 +713,7 @@ export class RoadConditionsCard extends LitElement {
         const spoken = [station.name, this.gradeText(station), temperature?.spoken, warned ? warnings : ""].filter(Boolean).join(", ");
         return html`<ha-card class="line" lang=${this.textLanguage()}>
             <div class="look-line look-line-inset">
-                <span class="look-disc" style=${tone}><ha-icon icon=${this.config?.icon || ICONS.station}></ha-icon></span>
+                ${this.disc(stations)}
                 <span class="look-line-main" title=${station.name}>${station.name}</span>
                 <button
                     class="line-tip-target ${this.tip === "pinned" ? "open" : ""}"
@@ -718,8 +739,8 @@ export class RoadConditionsCard extends LitElement {
         return html`<div class="tip ${this.tip ?? ""} ${this.tipAbove ? "above" : ""}" ?hidden=${!this.tip} role="tooltip">
             <div class="tip-in look-scroll">
                 ${stations.map((station) => {
-                    const facts = station.message
-                        ? [station.message]
+                    const facts = station.trouble
+                        ? [this.text(`common.${station.trouble}`)]
                         : [
                               this.gradeText(station),
                               this.find(station, "road_temperature")?.spoken,
@@ -879,9 +900,14 @@ export class RoadConditionsCard extends LitElement {
      */
     private fillRows(card: HTMLElement): void {
         const list = card.querySelector<HTMLElement>(":scope > .list");
-        if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "" || !list) {
+        if (this.layout !== "grid" || heightStyle(this.config ?? {}, this.layout) !== "") {
             card.style.minHeight = "";
             list?.style.removeProperty("max-height");
+            return;
+        }
+        if (!list) {
+            // A problem in the list's place fills whatever height there is, so it is given the list's least.
+            card.style.minHeight = `${rowsHeight(LIST_MIN_ROWS)}px`;
             return;
         }
         // Measured with the rows at their least, so the card takes another row only when they can't give way any further.
@@ -930,7 +956,7 @@ export class RoadConditionsCard extends LitElement {
     }
 
     static get styles(): CSSResultGroup {
-        return [lookHeader, lookScroll, lookLine, fadeStyles, cardStyles];
+        return [lookHeader, lookScroll, lookLine, lookMessage, fadeStyles, cardStyles];
     }
 }
 

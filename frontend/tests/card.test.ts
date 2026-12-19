@@ -62,11 +62,12 @@ describe("road-conditions-card", () => {
     });
 
     describe("configuration", () => {
-        it("refuses a configuration without stations, and a station without its device", () => {
+        it("refuses stations that aren't a list, and a station without its device", () => {
             const element = document.createElement("road-conditions-card");
-            expect(() => element.setConfig({ type: "custom:road-conditions-card", stations: [] })).toThrow();
             // One station written without the list is refused with the card's own message, not a TypeError.
-            expect(() => element.setConfig(configOf({ stations: "station-a" as never }))).toThrow("Invalid configuration");
+            expect(() => element.setConfig(configOf({ stations: "station-a" as never }))).toThrow(
+                translate(browserLanguage(), "common.invalid_configuration"),
+            );
             // A station with a misspelt key is pointed out, not dropped while the others are shown.
             expect(() => element.setConfig(configOf({ stations: ["station-a", { devcie: "station-b" }] as never }))).toThrow(
                 "Every station needs its device",
@@ -87,6 +88,7 @@ describe("road-conditions-card", () => {
             ["hide that isn't a list", { hide: "grip" }],
             ["hide with an unknown field", { hide: ["grip", "humidity"] }],
             ["an icon that isn't text", { icon: 5 }],
+            ["icon_color that isn't true or false", { icon_color: "red" }],
         ])("refuses %s", (_name, extra) => {
             const element = document.createElement("road-conditions-card");
             expect(() => element.setConfig(configOf(extra))).toThrow(translate(browserLanguage(), "common.invalid_option"));
@@ -108,10 +110,10 @@ describe("road-conditions-card", () => {
 
     describe("size", () => {
         it.each<[string, Config, Record<string, unknown>]>([
-            ["the list", {}, { columns: 12, min_columns: 9, min_rows: 3 }],
-            ["the list held to rows", { rows: 6 }, { columns: 12, min_columns: 9, min_rows: 3, rows: 6 }],
-            ["the line", { layout: "line" }, { columns: 12, min_columns: 6, rows: 1, min_rows: 1, max_rows: 1 }],
-            ["one station", { layout: "station" }, { columns: 12, min_columns: 12, rows: 4, min_rows: 4, max_rows: 4 }],
+            ["the list", {}, { columns: 12, min_columns: 9, max_columns: 12, min_rows: 3 }],
+            ["the list held to rows", { rows: 6 }, { columns: 12, min_columns: 9, max_columns: 12, min_rows: 3, rows: 6 }],
+            ["the line", { layout: "line" }, { columns: 12, min_columns: 6, max_columns: 12, rows: 1, min_rows: 1, max_rows: 1 }],
+            ["one station", { layout: "station" }, { columns: 12, min_columns: 12, max_columns: 12, rows: 4, min_rows: 4, max_rows: 4 }],
         ])("gives the sections view the rows of %s", (_name, extra, options) => {
             const element = document.createElement("road-conditions-card");
             element.setConfig(configOf(extra));
@@ -146,10 +148,16 @@ describe("road-conditions-card", () => {
     });
 
     describe("list", () => {
-        it("titles the list by default, and leaves the header out for a space and no icon", async () => {
+        it("has a title and a road by default, and no header for a space and an empty icon", async () => {
             const titled = (await card(hass(THREE), { stations: Object.keys(THREE) })).shadowRoot!;
             expect(text(titled.querySelector(".look-title"))).toBe("Ajokeli");
-            const bare = (await card(hass(THREE), { title: " ", stations: Object.keys(THREE) })).shadowRoot!;
+            expect(titled.querySelector(".look-disc ha-icon")?.getAttribute("icon")).toBe("mdi:road-variant");
+            const iconless = (await card(hass(THREE), { icon: "" })).shadowRoot!;
+            expect(text(iconless.querySelector(".look-title"))).toBe("Ajokeli");
+            expect(iconless.querySelector(".look-disc")).toBeNull();
+            const untitled = (await card(hass(THREE), { title: " ", icon: "mdi:car" })).shadowRoot!;
+            expect(untitled.querySelector(".look-disc ha-icon")?.getAttribute("icon")).toBe("mdi:car");
+            const bare = (await card(hass(THREE), { title: " ", icon: "", stations: Object.keys(THREE) })).shadowRoot!;
             expect(bare.querySelector(".look-header")).toBeNull();
             expect(bare.querySelector(".list.headless")).not.toBeNull();
         });
@@ -172,6 +180,13 @@ describe("road-conditions-card", () => {
             // A winter road has its warning first, three parts of its scale lit.
             expect(text(rows[2].querySelector(".val.notable"))).toBe("beware");
             expect(rows[2].querySelectorAll(".scale.small .part.lit")).toHaveLength(3);
+        });
+
+        it("hides the scrollbar only when told to", async () => {
+            for (const hide of [true, false]) {
+                const list = (await card(hass(THREE), { hide_scrollbar: hide })).shadowRoot!.querySelector(".list")!;
+                expect(list.classList.contains("scroll-hidden")).toBe(hide);
+            }
         });
 
         it("shows neither grade nor scale for a station without a grip reading", async () => {
@@ -205,45 +220,97 @@ describe("road-conditions-card", () => {
         });
 
         it("says so when a station has no readings or no sensors, and taps only a station with sensors", async () => {
-            const state = hass(THREE);
+            const state = hass({ ...THREE, "station-bare": {} });
             for (const [id, entity] of Object.entries(state.states)) {
                 if (entity && id.includes("station_a")) {
                     state.states[id] = { ...entity, state: "unavailable" };
                 }
             }
-            const rows = [...(await card(state, { stations: ["station-a", "station-gone"] })).shadowRoot!.querySelectorAll(".row")];
-            expect(rows.map((row) => row.tagName)).toEqual(["BUTTON", "DIV"]);
+            const rows = [
+                ...(await card(state, { stations: ["station-a", "station-gone", "station-bare"] })).shadowRoot!.querySelectorAll(".row"),
+            ];
+            expect(rows.map((row) => row.tagName)).toEqual(["BUTTON", "DIV", "DIV"]);
             expect(rows.map((row) => text(row.querySelector(".row-message")))).toEqual([
-                "Asemalta ei juuri nyt saada lukemia",
-                "Asemalta ei löytynyt sensoreita",
+                "Lukemat eivät ole juuri nyt saatavilla",
+                "Asemaa ei löydy",
+                "Antureita ei löydy",
             ]);
+            // The missing one has a name of its own rather than its id, which is behind the button.
+            expect(rows.map((row) => text(row.querySelector(".row-name")))).toEqual([
+                "Road 1 Example, station-a",
+                "Tiesääasema",
+                "Road 1 Example, station-bare",
+            ]);
+            expect(rows[1].querySelector(".look-ids-button")?.getAttribute("aria-label")).toBe("station-gone");
         });
 
-        it("hands a row's tap to Home Assistant for the station's grip, or its road temperature without one", async () => {
-            const element = await card(hass(THREE), { stations: ["station-a", "station-b"], hold_action: { action: "none" } });
-            const actions: unknown[] = [];
-            element.addEventListener("hass-action", (event) => actions.push((event as CustomEvent).detail));
+        it("opens a row's grip, or its road temperature without one", async () => {
+            const element = await card(hass(THREE), { stations: ["station-a", "station-b"] });
+            const opened: unknown[] = [];
+            element.addEventListener("hass-more-info", (event) => opened.push((event as CustomEvent).detail.entityId));
             element.shadowRoot!.querySelectorAll<HTMLElement>(".row").forEach((row) => row.click());
-            expect(actions).toEqual([
-                {
-                    config: { entity: "sensor.tie_station_a_grip_condition_fi", hold_action: { action: "none" } },
-                    action: "tap",
-                },
-                {
-                    config: { entity: "sensor.tie_station_b_road_temperature_fi", hold_action: { action: "none" } },
-                    action: "tap",
-                },
-            ]);
+            expect(opened).toEqual(["sensor.tie_station_a_grip_condition_fi", "sensor.tie_station_b_road_temperature_fi"]);
+        });
+    });
+
+    it.each(["list", "line"] as const)("colours the icon of the %s by the least grip, unless told not to", async (layout) => {
+        const tone = async (config: Config) =>
+            (await card(hass(THREE), { layout, stations: Object.keys(THREE), ...config }))
+                .shadowRoot!.querySelector(".look-disc")!
+                .getAttribute("style");
+        expect(await tone({})).toBe("--look-state: var(--road-fair-winter)");
+        expect(await tone({ stations: ["station-a", "station-b"] })).toBe("--look-state: var(--road-good)");
+        expect(await tone({ icon_color: false })).toBe("");
+        expect(await tone({ hide: ["grip"] })).toBe("");
+    });
+
+    describe("nothing to show", () => {
+        const unavailable = () => {
+            const state = hass(THREE);
+            for (const [id, entity] of Object.entries(state.states)) {
+                state.states[id] = { ...entity!, state: "unavailable" };
+            }
+            return state;
+        };
+
+        it.each<[string, Config, HomeAssistant, string]>([
+            ["nothing chosen", { stations: undefined }, hass(THREE), "Lisää tiesääasemat kortin asetuksista"],
+            ["an empty list", { stations: [] }, hass(THREE), "Lisää tiesääasemat kortin asetuksista"],
+            ["a station that isn't there", { stations: ["station-gone"] }, hass(THREE), "Asemaa ei löydy station-gone"],
+        ])("says so with %s, with only the configuration's own icon and title over it", async (_name, extra, state, message) => {
+            for (const layout of ["list", "station", "line"] as const) {
+                const root = (await card(state, { layout, ...extra })).shadowRoot!;
+                expect(text(root.querySelector(".look-message"))).toBe(message);
+                expect(root.querySelector(".look-title, .look-disc, .list, .tiles")).toBeNull();
+            }
+            const own = (await card(state, { title: "Tiet", icon: "mdi:car", ...extra })).shadowRoot!;
+            expect(text(own.querySelector(".look-title"))).toBe("Tiet");
+            expect(own.querySelector(".look-disc ha-icon")?.getAttribute("icon")).toBe("mdi:car");
         });
 
-        it("keeps a row a button while a hold or double tap does something, though a tap doesn't", async () => {
-            const tags = async (actions: object) =>
-                [...(await card(hass(THREE), { stations: ["station-a"], ...actions })).shadowRoot!.querySelectorAll(".row")].map(
-                    (row) => row.tagName,
-                );
-            expect(await tags({ tap_action: { action: "none" } })).toEqual(["DIV"]);
-            expect(await tags({ tap_action: { action: "none" }, hold_action: { action: "more-info" } })).toEqual(["BUTTON"]);
-            expect(await tags({ tap_action: { action: "none" }, double_tap_action: { action: "more-info" } })).toEqual(["BUTTON"]);
+        it("counts the stations when none of several is there, in the list and on the line", async () => {
+            for (const layout of ["list", "line"] as const) {
+                const root = (await card(hass({}), { layout, stations: ["station-x", "station-y"] })).shadowRoot!;
+                expect(text(root.querySelector(".look-message-words"))).toBe("2 asemaa ei löydy");
+            }
+        });
+
+        it("names the station without readings, and on the line only says so", async () => {
+            const one = (await card(unavailable(), { layout: "station" })).shadowRoot!;
+            expect(text(one.querySelector(".look-title"))).toBe("Road 1 Example, station-a");
+            expect(text(one.querySelector(".look-message"))).toBe("Lukemat eivät ole juuri nyt saatavilla");
+            expect(one.querySelector(".tiles")).toBeNull();
+            const line = (await card(unavailable(), { layout: "line", stations: Object.keys(THREE) })).shadowRoot!;
+            expect(text(line.querySelector(".look-message"))).toBe("Lukemat eivät ole juuri nyt saatavilla");
+            const bare = (await card(hass({ "station-bare": {} }), { layout: "line", stations: ["station-bare"] })).shadowRoot!;
+            expect(text(bare.querySelector(".look-message"))).toBe("Antureita ei löydy");
+        });
+
+        it("gives a problem in the list's place the card's least height", async () => {
+            const element = await card(hass(THREE), { stations: [] }, "grid");
+            const box = element.shadowRoot!.querySelector<HTMLElement>("ha-card")!;
+            (element as unknown as { fillRows(card: HTMLElement): void }).fillRows(box);
+            expect(box.style.minHeight).toBe("184px");
         });
     });
 
@@ -306,10 +373,10 @@ describe("road-conditions-card", () => {
             ]);
         });
 
-        it("says so in place of the tiles when the station has no readings", async () => {
+        it("says so in place of the tiles when the station isn't there, under the name it was given", async () => {
             const root = (await card(hass({}), { layout: "station", stations: [{ device: "station-gone", name: "VT1" }] })).shadowRoot!;
             expect(text(root.querySelector(".look-title"))).toBe("VT1");
-            expect(text(root.querySelector(".message"))).toBe("Asemalta ei löytynyt sensoreita");
+            expect(text(root.querySelector(".look-message-words"))).toBe("Asemaa ei löydy");
             expect(root.querySelector(".tiles")).toBeNull();
         });
     });
@@ -331,11 +398,13 @@ describe("road-conditions-card", () => {
             expect(root.querySelectorAll(".tip-panel")).toHaveLength(1);
         });
 
-        it("names the first station when none has grip, or grip is hidden", async () => {
+        it("names the first station with readings when none has grip, or grip is hidden", async () => {
             const root = (await card(hass(THREE), { layout: "line", stations: Object.keys(THREE), hide: ["grip", "road_warning"] }))
                 .shadowRoot!;
             expect(text(root.querySelector(".look-line-main"))).toBe("Road 1 Example, station-a");
             expect(text(root.querySelector(".line-rest"))).toBe("5,3 °C");
+            const gone = (await card(hass(THREE), { layout: "line", stations: ["station-gone", "station-b"] })).shadowRoot!;
+            expect(text(gone.querySelector(".look-line-main"))).toBe("Road 1 Example, station-b");
         });
     });
 
@@ -374,6 +443,11 @@ describe("road-conditions-card", () => {
         await element.updateComplete;
         expect(renders).toBe(3);
         expect(element.shadowRoot!.querySelector(".tile.visibility")).toBeNull();
+        // So is a device's new name, and a device that is gone.
+        element.hass = { ...element.hass, devices: {} };
+        await element.updateComplete;
+        expect(renders).toBe(4);
+        expect(text(element.shadowRoot!.querySelector(".look-message-words"))).toBe("Station not found");
     });
 });
 
@@ -409,8 +483,8 @@ describe("editor", () => {
 
     it("puts the header with the stations and what is shown after the stations' help, the shown fields ticked but the hidden", async () => {
         const { forms, saved } = await editor({ title: "Tiet", hide: ["wind"] });
-        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "title", "icon", "stations"]);
-        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["shown", "list_rows", "interactions"]);
+        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "title", "icon", "icon_color", "stations"]);
+        expect(forms[1].schema.map((entry) => entry.name)).toEqual(["shown", "list_rows"]);
         expect(forms[1].data.shown).toEqual(["grip", "road_warning", "road_temperature", "road_surface", "precipitation"]);
         forms[1].dispatchEvent(
             new CustomEvent("value-changed", {
@@ -429,9 +503,33 @@ describe("editor", () => {
         ]);
     });
 
-    it("offers one station neither the title nor the interactions", async () => {
+    it("offers one station no title", async () => {
         const { forms } = await editor({ layout: "station" });
-        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "icon", "stations"]);
+        expect(forms[0].schema.map((entry) => entry.name)).toEqual(["layout", "icon", "icon_color", "stations"]);
         expect(forms[1].schema.map((entry) => entry.name)).toEqual(["shown"]);
+    });
+
+    it("offers the icon's colour only with an icon and the grip to colour it by", async () => {
+        const offered = async (config: Config) => (await editor(config)).forms[0].schema.some((entry) => entry.name === "icon_color");
+        expect(await offered({})).toBe(true);
+        expect(await offered({ icon: "" })).toBe(false);
+        expect(await offered({ hide: ["grip"] })).toBe(false);
+    });
+
+    it("saves a cleared icon as none, leaves the defaults out, and names the title an empty field brings back", async () => {
+        const { forms, saved } = await editor({});
+        expect(forms[0].data).toMatchObject({ icon: "mdi:road-variant", icon_color: true });
+        const save = (value: object) =>
+            forms[0].dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...forms[0].data, ...value } } }));
+        save({ icon: undefined });
+        save({ title: "" });
+        save({ icon_color: false });
+        expect(saved).toEqual([
+            { type: "custom:road-conditions-card", stations: ["station-a"], icon: "" },
+            { type: "custom:road-conditions-card", stations: ["station-a"] },
+            { type: "custom:road-conditions-card", stations: ["station-a"], icon_color: false },
+        ]);
+        const { computeHelper } = forms[0] as unknown as { computeHelper(entry: { name: string }): string };
+        expect(computeHelper({ name: "title" })).toContain("the title shown is Road conditions.");
     });
 });

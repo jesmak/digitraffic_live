@@ -48,6 +48,11 @@ export function stationName(hass: HomeAssistant, station: StationConfig): string
     return station.name || device?.name_by_user || device?.name || station.device;
 }
 
+/** Whether the station's device is in Home Assistant at all. */
+export function stationExists(hass: HomeAssistant, station: StationConfig): boolean {
+    return Boolean(hass.devices?.[station.device]);
+}
+
 /** The sensor's state, or nothing when the station doesn't measure it right now. */
 export function reading(hass: HomeAssistant, entityId: string | undefined): HassEntity | undefined {
     const entity = entityId ? hass.states[entityId] : undefined;

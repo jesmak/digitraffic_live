@@ -1,9 +1,16 @@
-import type { Field, Layout } from "./types";
+import type { Field, Layout, RoadConditionsCardConfig } from "./types";
 
 /** Replaced at build time with the integration's version in manifest.json. */
 declare const __CARD_VERSION__: string;
 
 export const CARD_VERSION = __CARD_VERSION__;
+
+/** The card's icon in its header and on the line, unless the configuration has another or an empty one for none. */
+export const DEFAULT_ICON = "mdi:road-variant";
+
+export function iconOf({ icon }: Pick<RoadConditionsCardConfig, "icon">): string {
+    return (icon ?? DEFAULT_ICON).trim();
+}
 
 export const LAYOUTS: readonly Layout[] = ["list", "station", "line"];
 
