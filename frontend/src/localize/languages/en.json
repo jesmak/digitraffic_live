@@ -73,5 +73,38 @@
         "list_rows": "Greatest height of the list, in rows",
         "list_rows_helper": "Rows mean the rows of a sections view. A list longer than this scrolls.",
         "shown": "Details shown"
+    },
+    "cameras": {
+        "name": "Road cameras",
+        "description": "The newest pictures from road cameras, and the last 24 hours on one timeline",
+        "invalid_configuration": "Invalid configuration. entities must be a list of road cameras' image entities.",
+        "title": "Road cameras",
+        "choose_cameras": "Add the road cameras in the card's settings",
+        "not_found": "Camera not found",
+        "not_camera": "Not a road camera's picture",
+        "no_new": "No new pictures",
+        "no_picture": "No picture",
+        "no_history": "Earlier pictures could not be loaded",
+        "views": "The camera's views",
+        "all": "Show all cameras",
+        "play": "Play",
+        "pause": "Pause",
+        "time": "Time of the pictures",
+        "now": "Now",
+        "newest": "Newest picture",
+        "minutes_ago": "{minutes} min ago",
+        "hours_ago": "{hours} h ago",
+        "hours_minutes_ago": "{hours} h {minutes} min ago",
+        "editor": {
+            "title": "Title",
+            "title_helper": "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
+            "icon": "Icon",
+            "icon_helper": "Left empty, no icon is shown",
+            "entities": "Cameras",
+            "entities_helper": "Pictures of Digitraffic Live's road cameras. A single camera is shown as wide as the card. Otherwise the pictures are in a grid, and a tap on one enlarges it.",
+            "entity": "Road camera picture",
+            "name": "Name",
+            "name_helper": "Replaces the camera's own name"
+        }
     }
 }

@@ -84,6 +84,7 @@ from .weather_cameras import (
     build_weather_camera_features,
     cameras_in_area,
     fetch_picture_times,
+    picture_history,
     picture_times,
     view_names,
     views_in_collection,
@@ -582,6 +583,10 @@ class WeatherCameraCoordinator(SubentryCoordinator[CameraData]):
     def __init__(self, hass: HomeAssistant, entry: DigitrafficConfigEntry, subentry: ConfigSubentry) -> None:
         super().__init__(hass, entry, subentry)
         self.camera_id = str(subentry.data[CONF_CAMERA])
+        self._history: dict[str, list[tuple[int, str]]] = {}
+        # The picture times known when the history was fetched. It is fetched again only once there are newer ones.
+        self._history_times: dict[str, str] | None = None
+        self._history_lock = asyncio.Lock()
 
     async def _async_update_data(self) -> CameraData:
         runtime = self.runtime
@@ -594,6 +599,15 @@ class WeatherCameraCoordinator(SubentryCoordinator[CameraData]):
         except DigitrafficError as err:
             raise UpdateFailed(str(err)) from err
         return CameraData(views_in_collection(details), view_names(details), picture_times(data))
+
+    async def async_history(self) -> dict[str, list[tuple[int, str]]]:
+        """The last 24 hours' pictures of each view, for the card. Asked for only when someone looks back."""
+        async with self._history_lock:
+            times = self.data.picture_times
+            if self._history_times != times:
+                self._history = picture_history(await self.runtime.client.weathercam_station_history(self.camera_id))
+                self._history_times = times
+            return self._history
 
 
 COORDINATORS: dict[str, type[SubentryCoordinator[Any]]] = {

@@ -23,7 +23,7 @@ from homeassistant.loader import async_get_integration
 
 from .api import DigitrafficClient, DigitrafficError
 from .cache import DetailCache
-from .card import async_add_card_resource, async_remove_card_resource, async_serve_card
+from .card import async_add_card_resources, async_remove_card_resources, async_serve_cards
 from .const import CONF_LANGUAGE, DOMAIN, LANGUAGES
 from .coordinator import COORDINATORS, DigitrafficConfigEntry, DigitrafficRuntimeData, PeriodicValue, ShipFeedCoordinator
 from .ports import PortIndex, WinterLocation, port_index, winter_locations
@@ -34,6 +34,7 @@ from .ships import VesselRegister, icebreaker_mmsis
 from .station_departures import station_name_index
 from .texts import async_load_texts
 from .trains import PassengerNotices, passenger_notices
+from .websocket import async_register_commands
 
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.IMAGE]
 
@@ -50,7 +51,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
-    await async_serve_card(hass)
+    async_register_commands(hass)
+    await async_serve_cards(hass)
     return True
 
 
@@ -73,7 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry) 
     # Identifies the integration to Digitraffic, as its terms ask. Contains no personal information.
     client = DigitrafficClient(async_get_clientsession(hass), f"{DOMAIN}/{integration.version}")
     language = entry.data[CONF_LANGUAGE]
-    await async_add_card_resource(hass)
+    await async_add_card_resources(hass)
 
     async def fetch_icebreakers() -> set[int]:
         return icebreaker_mmsis(await client.winter_navigation_vessels())
@@ -164,5 +166,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: DigitrafficConfigEntry) -> None:
-    await async_remove_card_resource(hass)
+    await async_remove_card_resources(hass)
     await ShipTrailStore(hass, {}).async_remove()

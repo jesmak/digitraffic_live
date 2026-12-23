@@ -1,8 +1,7 @@
 /**
- * Bundles src/ into the single file the integration serves,
- * custom_components/digitraffic_live/www/road-conditions-card.js
+ * Bundles src/ into the files the integration serves, one for each card: custom_components/digitraffic_live/www/<card>.js
  *
- * The card carries the integration's version, as the two are released together. lit is bundled, as Home Assistant
+ * The cards carry the integration's version, as they are released together. lit is bundled, as Home Assistant
  * doesn't hand cards a copy of it. The output is not minified, so anyone can read what runs in their browser.
  */
 import { build } from "esbuild";
@@ -49,29 +48,36 @@ async function replaceAsync(text, pattern, replacer) {
 }
 
 const manifest = JSON.parse(await readFile(new URL("../../custom_components/digitraffic_live/manifest.json", import.meta.url), "utf8"));
-const outfile = "../custom_components/digitraffic_live/www/road-conditions-card.js";
 
-await build({
-    entryPoints: ["src/road-conditions-card.ts"],
-    outfile,
-    bundle: true,
-    format: "esm",
-    target: "es2020",
-    minify: false,
-    legalComments: "none",
-    banner: {
-        js:
-            `/*! road-conditions-card ${manifest.version} | MIT License | Includes Weather Icons by Erik Flowers, SIL OFL 1.1, ` +
-            "see https://github.com/jesmak/digitraffic_live/blob/main/LICENSE-weather-icons */",
-    },
-    define: {
-        __CARD_VERSION__: JSON.stringify(manifest.version),
-    },
-    plugins: [importGlob],
-    logLevel: "info",
-});
+/** What a card's banner says of others' work bundled in it. */
+const credits = {
+    "road-conditions-card":
+        " | Includes Weather Icons by Erik Flowers, SIL OFL 1.1, " +
+        "see https://github.com/jesmak/digitraffic_live/blob/main/LICENSE-weather-icons",
+};
 
-// A glob the plugin missed would leave the card without its languages, and only a browser would notice.
-if ((await readFile(outfile, "utf8")).includes("import.meta.glob")) {
-    throw new Error("import.meta.glob was left in the bundle: the import-glob plugin did not match it");
+for (const card of ["road-conditions-card", "road-cameras-card"]) {
+    const outfile = `../custom_components/digitraffic_live/www/${card}.js`;
+    await build({
+        entryPoints: [`src/${card}.ts`],
+        outfile,
+        bundle: true,
+        format: "esm",
+        target: "es2020",
+        minify: false,
+        legalComments: "none",
+        banner: {
+            js: `/*! ${card} ${manifest.version} | MIT License${credits[card] ?? ""} */`,
+        },
+        define: {
+            __CARD_VERSION__: JSON.stringify(manifest.version),
+        },
+        plugins: [importGlob],
+        logLevel: "info",
+    });
+
+    // A glob the plugin missed would leave the card without its languages, and only a browser would notice.
+    if ((await readFile(outfile, "utf8")).includes("import.meta.glob")) {
+        throw new Error("import.meta.glob was left in the bundle: the import-glob plugin did not match it");
+    }
 }

@@ -39,8 +39,9 @@ for the same card.
   bans and motor vessel bans, as dashed outlines with their restrictions, dates and exceptions.
 - **Road weather stations and weather cameras** as devices of their own: sensors for road and air temperature, road
   surface, grip and its grade, road weather warnings, wind, precipitation and visibility, and an image entity for
-  each camera view. The [road conditions card](#road-conditions-card) that comes with the integration shows the
-  stations.
+  each camera view. The integration comes with a dashboard card for each, the
+  [road conditions card](#road-conditions-card) for the stations and the [road cameras card](#road-cameras-card) for the
+  cameras.
 - **Station departures:** the next passenger trains to leave or reach a railway station, the departures optionally only
   those that stop at another station later, with live estimates, delays, tracks, cancellations and their reasons.
   Shown by [departures-card](https://github.com/jesmak/departures-card).
@@ -55,7 +56,8 @@ for the same card.
 2. Open it and choose Install
 3. Restart Home Assistant
 4. Add the integration in Settings › Devices & services, then add feeds from its page
-5. Refresh your browser to make the road conditions card usable and visible in the card picker
+5. Refresh your browser to make the [road conditions card](#road-conditions-card) and the
+   [road cameras card](#road-cameras-card) usable and visible in the card picker
 
 ### Manual
 
@@ -64,7 +66,8 @@ for the same card.
    `config/custom_components` folder
 3. Restart Home Assistant
 4. Add the integration in Settings › Devices & services, then add feeds from its page
-5. Refresh your browser to make the road conditions card usable and visible in the card picker
+5. Refresh your browser to make the [road conditions card](#road-conditions-card) and the
+   [road cameras card](#road-cameras-card) usable and visible in the card picker
 
 ## Settings
 
@@ -263,6 +266,8 @@ an image entity for each of its views, named after the direction it looks, such 
 picture about every ten minutes, and the image entity updates when they do. New pictures are checked for every 600
 seconds, and **Change weather camera** changes the interval. A view with no new picture for 24 hours is unavailable,
 as its camera is broken, and Digitraffic shows only an "Image not available" placeholder for it by then.
+
+The [road cameras card](#road-cameras-card) shows the pictures, and those of the last 24 hours.
 
 ### Station departures
 
@@ -534,6 +539,61 @@ The meter's colours can be changed in a theme:
 | `--road-conditions-fair-color`          | `#9ccc65`                    |
 | `--road-conditions-good-color`          | `--success-color`, `#43a047` |
 
+## Road cameras card
+
+The integration's other dashboard card shows the newest pictures of the weather cameras you choose, in a grid, with one
+timeline under them. Dragging the timeline takes every picture back to the same moment of the last 24 hours, so you
+see when the snow began and whether the road has been ploughed. Play runs through the day, and **Now** returns to the
+newest pictures. Left in the past, the card returns to them by itself in five minutes.
+
+Tapping a picture enlarges it in the grid's place, with the camera's other views as buttons under it, whether or not they
+are on the card. Tapping it again, the button in its corner or Esc brings the grid back. The card's height stays the
+same.
+
+The stronger stretch on the timeline is the time the sun is up at your home. The timeline also moves with the arrow keys,
+by an hour with Page Up and Page Down, and to its ends with Home and End.
+
+A picture more than an hour and a half old shows its age. A camera that has sent nothing for 24 hours says it has no new
+pictures.
+
+### Where the pictures come from
+
+The newest pictures come through Home Assistant. Digitraffic keeps the pictures of the last 24 hours, one about every ten
+minutes. The integration fetches the list of them only when someone uses the timeline or enlarges a picture, and the
+browser loads the pictures straight from `weathercam.digitraffic.fi`, so Fintraffic sees the browser's IP address. The
+browser doesn't tell it the address you open Home Assistant at. The pictures are loaded small, about 16 kB each, and an
+enlarged one in full once the timeline stops.
+
+### Road cameras card options
+
+The card has a visual editor with every option. Add **Road cameras** from the card picker and choose the pictures, of
+which the picker offers only this integration's.
+
+| Name       | Type   | Description                                                                             | Default                              |
+| ---------- | ------ | --------------------------------------------------------------------------------------- | ------------------------------------ |
+| `type`     | string | `custom:road-cameras-card`                                                              | required                             |
+| `entities` | list   | The weather cameras' image entities, as entity ids or objects with a name               | required                             |
+| `title`    | string | The card's title. A space leaves it out, and with `icon: ""` too the card has no header | Road cameras, in Finnish Kelikamerat |
+| `icon`     | string | The icon before the title. `""` is no icon                                              | `mdi:cctv`                           |
+
+Each item of `entities` is an entity id, or an object with these keys:
+
+| Name     | Type   | Description                                                                                                                                                                                        |
+| -------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity` | string | A weather camera's image entity                                                                                                                                                                    |
+| `name`   | string | The name on the picture. Left out, it is the camera's, the view's, or both, whichever tells the picture from the others on the card, without the road and the town when all the cameras share them |
+
+One picture is shown enlarged, two are one under the other, and more are two to a line. The card takes a whole section
+of a sections view, and its height follows from the number of pictures:
+
+| Pictures | Rows | Rows without a header |
+| -------- | ---- | --------------------- |
+| 1        | 6    | 5                     |
+| 2        | 7    | 7                     |
+| 3 or 4   | 6    | 5                     |
+| 5 or 6   | 7    | 6                     |
+| 7 or 8   | 9    | 8                     |
+
 ## Examples
 
 Maps are drawn by [map-feed-card](https://github.com/jesmak/map-feed-card), whose README has examples. Entity IDs are made from the station or camera name and Home Assistant's language, so
@@ -635,7 +695,21 @@ entities:
 
 ### Weather cameras
 
-Each picture is a `picture-entity` card. In a sections view, `columns: 6` puts two cards side by side:
+The [road cameras card](#road-cameras-card) with the views of two cameras:
+
+```yaml
+type: custom:road-cameras-card
+entities:
+  - entity: image.road_9_example_hillside_towards_example
+    name: Hillside, west
+  - entity: image.road_9_example_hillside_towards_sample
+    name: Hillside, east
+  - entity: image.road_12_example_lakeview_towards_example
+    name: Lakeview
+```
+
+Home Assistant's own cards work too, with only the newest pictures. In a sections view, `columns: 6` puts two cards side
+by side:
 
 ```yaml
 type: grid
@@ -720,8 +794,9 @@ language's code, translate the values, and add the code to `LANGUAGES` in `const
 language has the same keys and placeholders as English. Names of stations, places and traffic messages come from
 Digitraffic as they are.
 
-The road conditions card's texts are in `frontend/src/localize/languages/`, one JSON file per language. The card
-finds a new file by itself and uses it when Home Assistant is set to that language. A text left out falls back to
+The cards' texts are in `frontend/src/localize/languages/`, one JSON file per language, with the road cameras card's own
+under `cameras`. The cards find a new file by themselves and use it when Home Assistant is set to that language. A text
+left out falls back to
 English. A file may name a region, such as `pt-br.json`. It is used for `pt-BR`, falling back to a file for the
 language alone (`pt.json`), and then to English. The sensors' states, such as the grip condition and the road surface,
 come from the integration's own translations.
@@ -737,7 +812,7 @@ python3.14 -m venv .venv
 .venv/bin/ruff check .
 ```
 
-The road conditions card is in `frontend/` and requires Node 22.13 or newer:
+The cards are in `frontend/` and require Node 22.13 or newer:
 
 ```
 cd frontend
@@ -745,10 +820,10 @@ npm install
 npm run check
 ```
 
-`npm run check` typechecks, lints, checks formatting, runs the tests and builds
-`custom_components/digitraffic_live/www/road-conditions-card.js`, which is the file the integration serves and is
-committed to the repository. The card carries the integration's version from `manifest.json`. To have git refuse a
-commit whose built card doesn't match `frontend/`, run `git config core.hooksPath .githooks` once.
+`npm run check` typechecks, lints, checks formatting, runs the tests and builds a file for each card in
+`custom_components/digitraffic_live/www/`, which are the files the integration serves and are committed to the
+repository. The cards carry the integration's version from `manifest.json`. To have git refuse a commit whose built
+cards don't match `frontend/`, run `git config core.hooksPath .githooks` once.
 
 | Path                                                                                                       | What it contains                                                                                |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -770,10 +845,11 @@ commit whose built card doesn't match `frontend/`, run `git config core.hooksPat
 | `water_restrictions.py`                                                                                    | The same for Väylävirasto's water restriction areas                                             |
 | `api.py`                                                                                                   | HTTP client for Digitraffic and for Traficom's and Väylävirasto's WFS                           |
 | `services.py`                                                                                              | The composition action                                                                          |
+| `websocket.py`                                                                                             | The command the road cameras card asks a camera's earlier pictures with                         |
 | `texts.py`, `texts/<language>.json`                                                                        | Texts written into feeds                                                                        |
 | `translations/<language>.json`                                                                             | Home Assistant UI texts                                                                         |
-| `card.py`, `www/`                                                                                          | Serving the road conditions card and adding it to the dashboards' resources                     |
-| `frontend/`                                                                                                | The road conditions card's source, tests and build                                              |
+| `card.py`, `www/`                                                                                          | Serving the cards and adding them to the dashboards' resources                                  |
+| `frontend/`                                                                                                | The cards' source, tests and build                                                              |
 | `docs/screenshots.json`                                                                                    | The made-up data the README's screenshots are taken from                                        |
 
 ## Contributing

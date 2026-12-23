@@ -116,6 +116,20 @@ def picture_times(data: Mapping[str, Any]) -> dict[str, str]:
     return {str(preset.get("id")): str(preset.get("measuredTime")) for preset in data.get("presets") or [] if preset.get("measuredTime")}
 
 
+def picture_history(data: Mapping[str, Any]) -> dict[str, list[tuple[int, str]]]:
+    """The pictures of each of a camera's views, from the camera's history: {preset id: [(time in seconds, address)]}, the
+    oldest first. The address is of that one picture. With "&thumbnail=true" after it, the picture is small."""
+    history: dict[str, list[tuple[int, str]]] = {}
+    for preset in data.get("presets") or []:
+        pictures = []
+        for picture in preset.get("history") or []:
+            taken = dt_util.parse_datetime(str(picture.get("lastModified")))
+            if taken is not None and picture.get("imageUrl"):
+                pictures.append((int(taken.timestamp()), str(picture["imageUrl"])))
+        history[str(preset.get("id"))] = sorted(pictures)
+    return history
+
+
 def build_weather_camera_features(
     cameras: Sequence[Camera],
     details: DetailCache[str],

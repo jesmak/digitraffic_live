@@ -1,4 +1,4 @@
-/*! road-conditions-card 1.7.0 | MIT License | Includes Weather Icons by Erik Flowers, SIL OFL 1.1, see https://github.com/jesmak/digitraffic_live/blob/main/LICENSE-weather-icons */
+/*! road-conditions-card 1.8.0 | MIT License | Includes Weather Icons by Erik Flowers, SIL OFL 1.1, see https://github.com/jesmak/digitraffic_live/blob/main/LICENSE-weather-icons */
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __decorateClass = (decorators, target, key, kind) => {
@@ -597,7 +597,7 @@ function r5(r6) {
 }
 
 // src/const.ts
-var CARD_VERSION = "1.7.0";
+var CARD_VERSION = "1.8.0";
 var DEFAULT_ICON = "mdi:road-variant";
 function iconOf({ icon }) {
   return (icon ?? DEFAULT_ICON).trim();
@@ -864,6 +864,39 @@ var en_default = {
     list_rows: "Greatest height of the list, in rows",
     list_rows_helper: "Rows mean the rows of a sections view. A list longer than this scrolls.",
     shown: "Details shown"
+  },
+  cameras: {
+    name: "Road cameras",
+    description: "The newest pictures from road cameras, and the last 24 hours on one timeline",
+    invalid_configuration: "Invalid configuration. entities must be a list of road cameras' image entities.",
+    title: "Road cameras",
+    choose_cameras: "Add the road cameras in the card's settings",
+    not_found: "Camera not found",
+    not_camera: "Not a road camera's picture",
+    no_new: "No new pictures",
+    no_picture: "No picture",
+    no_history: "Earlier pictures could not be loaded",
+    views: "The camera's views",
+    all: "Show all cameras",
+    play: "Play",
+    pause: "Pause",
+    time: "Time of the pictures",
+    now: "Now",
+    newest: "Newest picture",
+    minutes_ago: "{minutes} min ago",
+    hours_ago: "{hours} h ago",
+    hours_minutes_ago: "{hours} h {minutes} min ago",
+    editor: {
+      title: "Title",
+      title_helper: "Left empty, the title shown is {title}. If a space is set as its content, the title is hidden. With no title and no icon the whole header is hidden.",
+      icon: "Icon",
+      icon_helper: "Left empty, no icon is shown",
+      entities: "Cameras",
+      entities_helper: "Pictures of Digitraffic Live's road cameras. A single camera is shown as wide as the card. Otherwise the pictures are in a grid, and a tap on one enlarges it.",
+      entity: "Road camera picture",
+      name: "Name",
+      name_helper: "Replaces the camera's own name"
+    }
   }
 };
 
@@ -943,6 +976,39 @@ var fi_default = {
     list_rows: "Listan suurin korkeus rivein\xE4",
     list_rows_helper: "Riveill\xE4 tarkoitetaan osiot-n\xE4kym\xE4n rivej\xE4. T\xE4t\xE4 pidempi lista vierii.",
     shown: "N\xE4ytett\xE4v\xE4t tiedot"
+  },
+  cameras: {
+    name: "Kelikamerat",
+    description: "Kelikameroiden uusimmat kuvat ja viimeinen vuorokausi yhdell\xE4 aikajanalla",
+    invalid_configuration: "Virheellinen konfiguraatio. entitiesin on oltava lista kelikameroiden kuvaentiteettej\xE4.",
+    title: "Kelikamerat",
+    choose_cameras: "Lis\xE4\xE4 kelikamerat kortin asetuksista",
+    not_found: "Kameraa ei l\xF6ydy",
+    not_camera: "Ei ole kelikameran kuva",
+    no_new: "Ei uusia kuvia",
+    no_picture: "Ei kuvaa",
+    no_history: "Aiempia kuvia ei saatu haettua",
+    views: "Kameran kuvakulmat",
+    all: "N\xE4yt\xE4 kaikki kamerat",
+    play: "Toista",
+    pause: "Keskeyt\xE4",
+    time: "Kuvien aika",
+    now: "Nyt",
+    newest: "Uusin kuva",
+    minutes_ago: "{minutes} min sitten",
+    hours_ago: "{hours} t sitten",
+    hours_minutes_ago: "{hours} t {minutes} min sitten",
+    editor: {
+      title: "Otsikko",
+      title_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 otsikkona n\xE4ytet\xE4\xE4n {title}. Jos sis\xE4ll\xF6ksi asetetaan v\xE4lily\xF6nti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta koko otsikkorivi piilotetaan.",
+      icon: "Kuvake",
+      icon_helper: "Tyhj\xE4ksi j\xE4tettyn\xE4 kuvaketta ei n\xE4ytet\xE4",
+      entities: "Kamerat",
+      entities_helper: "Digitraffic Liven kelikameroiden kuvat. Yksi kamera n\xE4ytet\xE4\xE4n koko kortin levyisen\xE4. Muuten kuvat ovat ruudukossa, ja kuvan napautus suurentaa sen.",
+      entity: "Kelikameran kuva",
+      name: "Nimi",
+      name_helper: "Korvaa kameran oman nimen"
+    }
   }
 };
 

@@ -277,6 +277,7 @@ def road_api(aioclient_mock: AiohttpClientMocker) -> AiohttpClientMocker:
     aioclient_mock.get(f"{ROAD_API}/weather/v1/stations/5007", status=404)
     aioclient_mock.get(f"{ROAD_API}/weather/v1/stations", json=road_fixture("weather_stations"))
     aioclient_mock.get(f"{ROAD_API}/weathercam/v1/stations/C03558/data", json=road_fixture("weathercam_C03558_data"))
+    aioclient_mock.get(f"{ROAD_API}/weathercam/v1/stations/C03558/history", json=road_fixture("weathercam_C03558_history"))
     aioclient_mock.get(f"{ROAD_API}/weathercam/v1/stations/C03558", json=road_fixture("weathercam_C03558"))
     aioclient_mock.get(f"{ROAD_API}/weathercam/v1/stations", json=road_fixture("weathercam_stations"))
     return aioclient_mock

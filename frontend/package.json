@@ -1,6 +1,6 @@
 {
     "name": "road-conditions-card",
-    "description": "The dashboard card that comes with the Digitraffic Live integration, for its road weather stations: grip as a grade on a scale, temperatures, road surface, wind, rain and visibility",
+    "description": "The dashboard cards that come with the Digitraffic Live integration, for its road weather stations and road cameras",
     "keywords": [
         "home-assistant",
         "homeassistant",

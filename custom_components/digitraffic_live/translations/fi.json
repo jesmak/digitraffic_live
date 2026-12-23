@@ -26,7 +26,7 @@
       "reconfigure_successful": "Asetukset tallennettu."
     },
     "create_entry": {
-      "default": "Kelikortin resurssi on nyt lisätty. Päivitä selain, jotta kortti on käytettävissä ja näkyy korttivalitsimessa."
+      "default": "Kelikortin ja kelikamerakortin resurssit on nyt lisätty. Päivitä selain, jotta kortit ovat käytettävissä ja näkyvät korttivalitsimessa."
     }
   },
   "config_subentries": {

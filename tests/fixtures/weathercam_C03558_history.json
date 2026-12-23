@@ -1,0 +1,43 @@
+{
+  "id": "C03558",
+  "dataUpdatedTime": "2026-09-15T11:48:12Z",
+  "presets": [
+    {
+      "dataUpdatedTime": "2026-09-15T11:48:12Z",
+      "id": "C0355801",
+      "history": [
+        {
+          "lastModified": "2026-09-15T11:27:33Z",
+          "imageUrl": "https://weathercam.digitraffic.fi/C0355801.jpg?versionId=C0355801-0",
+          "sizeBytes": 200000
+        },
+        {
+          "lastModified": "2026-09-15T11:37:33Z",
+          "imageUrl": "https://weathercam.digitraffic.fi/C0355801.jpg?versionId=C0355801-1",
+          "sizeBytes": 200001
+        },
+        {
+          "lastModified": "2026-09-15T11:47:33Z",
+          "imageUrl": "https://weathercam.digitraffic.fi/C0355801.jpg?versionId=C0355801-2",
+          "sizeBytes": 200002
+        }
+      ]
+    },
+    {
+      "dataUpdatedTime": "2026-09-15T11:48:12Z",
+      "id": "C0355802",
+      "history": [
+        {
+          "lastModified": "2026-09-15T11:37:56Z",
+          "imageUrl": "https://weathercam.digitraffic.fi/C0355802.jpg?versionId=C0355802-0",
+          "sizeBytes": 200000
+        },
+        {
+          "lastModified": "2026-09-15T11:47:56Z",
+          "imageUrl": "https://weathercam.digitraffic.fi/C0355802.jpg?versionId=C0355802-1",
+          "sizeBytes": 200001
+        }
+      ]
+    }
+  ]
+}

@@ -212,6 +212,10 @@ class DigitrafficClient:
         """When each view of one camera was last photographed."""
         return await self._request("GET", f"{ROAD_API}/weathercam/v1/stations/{station_id}/data")
 
+    async def weathercam_station_history(self, station_id: str) -> dict[str, Any]:
+        """The pictures one camera's views have taken in the last 24 hours, with the address of each."""
+        return await self._request("GET", f"{ROAD_API}/weathercam/v1/stations/{station_id}/history")
+
     async def weathercam_stations_data(self) -> bytes:
         """When each view of every camera was last photographed, as unparsed JSON for the caller to parse off the event
         loop."""

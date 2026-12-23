@@ -59,6 +59,10 @@ def add_camera_images(
     entry.async_on_unload(coordinator.async_add_listener(add_new))
 
 
+def view_unique_id(subentry_id: str, view: str) -> str:
+    return f"{subentry_id}_{view}"
+
+
 class CameraImage(CoordinatorEntity[WeatherCameraCoordinator], ImageEntity):
     """The latest picture from one view of a camera."""
 
@@ -71,7 +75,7 @@ class CameraImage(CoordinatorEntity[WeatherCameraCoordinator], ImageEntity):
         subentry = coordinator.subentry
         self._view = view
         self._taken: str | None = None
-        self._attr_unique_id = f"{subentry.subentry_id}_{view}"
+        self._attr_unique_id = view_unique_id(subentry.subentry_id, view)
         # A view without a name, such as a camera's only view, is named after the camera.
         self._attr_name = coordinator.data.view_names.get(view) if coordinator.data else None
         self._attr_image_url = IMAGE_URL.format(preset=view)

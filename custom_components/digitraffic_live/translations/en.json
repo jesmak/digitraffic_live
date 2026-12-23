@@ -26,7 +26,7 @@
       "reconfigure_successful": "Settings saved."
     },
     "create_entry": {
-      "default": "The road conditions card's resource has now been added. Refresh your browser to make the card usable and visible in the card picker."
+      "default": "The resources of the road conditions card and the road cameras card have now been added. Refresh your browser to make the cards usable and visible in the card picker."
     }
   },
   "config_subentries": {

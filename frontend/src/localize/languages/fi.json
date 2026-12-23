@@ -73,5 +73,38 @@
         "list_rows": "Listan suurin korkeus riveinä",
         "list_rows_helper": "Riveillä tarkoitetaan osiot-näkymän rivejä. Tätä pidempi lista vierii.",
         "shown": "Näytettävät tiedot"
+    },
+    "cameras": {
+        "name": "Kelikamerat",
+        "description": "Kelikameroiden uusimmat kuvat ja viimeinen vuorokausi yhdellä aikajanalla",
+        "invalid_configuration": "Virheellinen konfiguraatio. entitiesin on oltava lista kelikameroiden kuvaentiteettejä.",
+        "title": "Kelikamerat",
+        "choose_cameras": "Lisää kelikamerat kortin asetuksista",
+        "not_found": "Kameraa ei löydy",
+        "not_camera": "Ei ole kelikameran kuva",
+        "no_new": "Ei uusia kuvia",
+        "no_picture": "Ei kuvaa",
+        "no_history": "Aiempia kuvia ei saatu haettua",
+        "views": "Kameran kuvakulmat",
+        "all": "Näytä kaikki kamerat",
+        "play": "Toista",
+        "pause": "Keskeytä",
+        "time": "Kuvien aika",
+        "now": "Nyt",
+        "newest": "Uusin kuva",
+        "minutes_ago": "{minutes} min sitten",
+        "hours_ago": "{hours} t sitten",
+        "hours_minutes_ago": "{hours} t {minutes} min sitten",
+        "editor": {
+            "title": "Otsikko",
+            "title_helper": "Tyhjäksi jätettynä otsikkona näytetään {title}. Jos sisällöksi asetetaan välilyönti, otsikko piilotetaan. Ilman otsikkoa ja kuvaketta koko otsikkorivi piilotetaan.",
+            "icon": "Kuvake",
+            "icon_helper": "Tyhjäksi jätettynä kuvaketta ei näytetä",
+            "entities": "Kamerat",
+            "entities_helper": "Digitraffic Liven kelikameroiden kuvat. Yksi kamera näytetään koko kortin levyisenä. Muuten kuvat ovat ruudukossa, ja kuvan napautus suurentaa sen.",
+            "entity": "Kelikameran kuva",
+            "name": "Nimi",
+            "name_helper": "Korvaa kameran oman nimen"
+        }
     }
 }
